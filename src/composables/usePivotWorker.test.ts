@@ -1,0 +1,128 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePivotWorker } from './usePivotWorker'
+import type { PivotConfig, PivotMatrixResult, WorkerResponse } from '../types/pivot'
+
+const pivotConfig: PivotConfig = {
+  rows: ['region'],
+  columns: ['channel'],
+  values: [{ field: 'sales', aggregator: 'sum' }],
+  filters: [],
+  sort: { target: 'row', direction: 'asc' },
+}
+
+function createResult(totalRows: number): PivotMatrixResult {
+  return {
+    rowHeaders: ['region'],
+    columns: [],
+    rows: [],
+    totalColumns: [],
+    columnTotals: [],
+    grandTotalValues: [],
+    totalRows,
+    elapsedMs: 1,
+  }
+}
+
+class MockWorker {
+  static instances: MockWorker[] = []
+
+  onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null = null
+  messages: unknown[] = []
+  terminated = false
+
+  constructor() {
+    MockWorker.instances.push(this)
+  }
+
+  postMessage(message: unknown): void {
+    this.messages.push(message)
+  }
+
+  terminate(): void {
+    this.terminated = true
+  }
+
+  emit(message: WorkerResponse): void {
+    this.onmessage?.({ data: message } as MessageEvent<WorkerResponse>)
+  }
+}
+
+describe('usePivotWorker', () => {
+  beforeEach(() => {
+    MockWorker.instances = []
+    let requestIndex = 0
+    vi.stubGlobal('Worker', MockWorker)
+    vi.stubGlobal('crypto', {
+      randomUUID: vi.fn(() => `request-${(requestIndex += 1)}`),
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('initializes the worker dataset and marks it ready', () => {
+    const workerState = usePivotWorker()
+
+    workerState.initDataset('dataset-1', [{ region: '华东', channel: '线上', sales: 100 }])
+
+    const worker = MockWorker.instances[0]
+    expect(worker.messages[0]).toEqual({
+      type: 'init',
+      datasetId: 'dataset-1',
+      data: [{ region: '华东', channel: '线上', sales: 100 }],
+    })
+
+    worker.emit({ type: 'ready', datasetId: 'dataset-1', rowCount: 1 })
+
+    expect(workerState.ready.value).toBe(true)
+    expect(workerState.error.value).toBe('')
+  })
+
+  it('keeps only the latest compute result when responses arrive out of order', () => {
+    const workerState = usePivotWorker()
+    workerState.initDataset('dataset-1', [])
+    workerState.compute(pivotConfig)
+    workerState.compute(pivotConfig)
+
+    const worker = MockWorker.instances[0]
+    expect(worker.messages.slice(1)).toEqual([
+      { type: 'compute', requestId: 'request-1', config: pivotConfig },
+      { type: 'compute', requestId: 'request-2', config: pivotConfig },
+    ])
+
+    worker.emit({ type: 'result', requestId: 'request-1', result: createResult(1) })
+    expect(workerState.result.value).toBeNull()
+    expect(workerState.loading.value).toBe(true)
+
+    worker.emit({ type: 'result', requestId: 'request-2', result: createResult(2) })
+    expect(workerState.result.value?.totalRows).toBe(2)
+    expect(workerState.loading.value).toBe(false)
+  })
+
+  it('clears loading only for the active request error', () => {
+    const workerState = usePivotWorker()
+    workerState.initDataset('dataset-1', [])
+    workerState.compute(pivotConfig)
+    workerState.compute(pivotConfig)
+
+    const worker = MockWorker.instances[0]
+    worker.emit({ type: 'error', requestId: 'request-1', message: 'stale failure' })
+    expect(workerState.error.value).toBe('')
+    expect(workerState.loading.value).toBe(true)
+
+    worker.emit({ type: 'error', requestId: 'request-2', message: 'active failure' })
+    expect(workerState.error.value).toBe('active failure')
+    expect(workerState.loading.value).toBe(false)
+  })
+
+  it('terminates the worker on dispose', () => {
+    const workerState = usePivotWorker()
+    workerState.initDataset('dataset-1', [])
+
+    const worker = MockWorker.instances[0]
+    workerState.dispose()
+
+    expect(worker.terminated).toBe(true)
+  })
+})

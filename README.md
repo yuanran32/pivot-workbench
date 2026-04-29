@@ -1,4 +1,4 @@
-# Excel-Like Pivot
+# pivot-workbench
 
 一个基于 **Vue 3 + TypeScript** 的前端透视分析原型项目，聚焦 **数据导入、透视配置、聚合计算、结果展示、图表联动、导出与本地缓存** 的完整闭环。
 

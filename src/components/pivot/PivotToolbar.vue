@@ -215,7 +215,6 @@ const emit = defineEmits<{
   renameTemplate: [id: string, name: string]
   clearCache: []
   quickDemo: []
-  showHighlights: []
 }>()
 
 const csvInputRef = ref<HTMLInputElement | null>(null)

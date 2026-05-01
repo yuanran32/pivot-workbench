@@ -1,7 +1,7 @@
 <template>
   <header class="topbar">
     <div class="topbar-left">
-      <h1>Excel-Like 透视表</h1>
+      <h1>前端透视分析工作台</h1>
     </div>
 
     <div

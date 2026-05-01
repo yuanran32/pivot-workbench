@@ -62,6 +62,7 @@ describe('pivot.worker', () => {
     workerSelf.onmessage?.(
       messageEvent({
         type: 'compute',
+        datasetId: 'dataset-1',
         requestId: 'request-1',
         config: {
           rows: ['region'],
@@ -76,6 +77,7 @@ describe('pivot.worker', () => {
     expect(workerSelf.postMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({
         type: 'result',
+        datasetId: 'dataset-1',
         requestId: 'request-1',
         result: expect.objectContaining({
           totalRows: 2,
@@ -85,12 +87,46 @@ describe('pivot.worker', () => {
     )
   })
 
+  it('rejects compute requests for a stale dataset', async () => {
+    const workerSelf = await loadWorkerWithMockedSelf()
+
+    workerSelf.onmessage?.(
+      messageEvent({
+        type: 'init',
+        datasetId: 'dataset-1',
+        data: [{ region: '华东', channel: '线上', sales: 100 }],
+      }),
+    )
+    workerSelf.onmessage?.(
+      messageEvent({
+        type: 'compute',
+        datasetId: 'dataset-2',
+        requestId: 'request-1',
+        config: {
+          rows: ['region'],
+          columns: [],
+          values: [{ field: 'sales', aggregator: 'sum' }],
+          filters: [],
+          sort: { target: 'row', direction: 'asc' },
+        },
+      }),
+    )
+
+    expect(workerSelf.postMessage).toHaveBeenLastCalledWith({
+      type: 'error',
+      datasetId: 'dataset-2',
+      requestId: 'request-1',
+      message: '数据集已切换，本次计算结果已丢弃',
+    })
+  })
+
   it('posts an error response when computation fails', async () => {
     const workerSelf = await loadWorkerWithMockedSelf()
 
     workerSelf.onmessage?.(
       messageEvent({
         type: 'compute',
+        datasetId: '',
         requestId: 'request-1',
         config: {
           rows: [],
@@ -105,6 +141,7 @@ describe('pivot.worker', () => {
     expect(workerSelf.postMessage).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'error',
+        datasetId: '',
         requestId: 'request-1',
       }),
     )

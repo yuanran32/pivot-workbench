@@ -1603,41 +1603,14 @@ body {
   }
 
   .workspace {
-    grid-template-columns: 78px 336px minmax(0, 1fr);
+    grid-template-columns: minmax(220px, 0.75fr) minmax(320px, 0.95fr) minmax(360px, 1.8fr);
     align-items: stretch;
   }
 
-  .field-panel .panel-header {
-    justify-content: center;
-    padding: 10px 6px;
-  }
-
-  .field-panel .panel-header h2 {
-    font-size: 13px;
-  }
-
-  .field-panel .panel-header p,
-  .field-toolbar,
-  .field-actions,
-  .field-item .type-badge {
-    display: none;
-  }
-
-  .field-list {
-    padding: 8px 6px;
-  }
-
-  .field-item {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    min-height: 36px;
-    padding: 5px 4px;
-  }
-
-  .field-name {
-    max-width: 58px;
-    font-size: 12px;
-    text-align: center;
+  .result-workspace {
+    grid-column: auto;
+    height: 100%;
+    min-height: 0;
   }
 }
 
@@ -1889,11 +1862,11 @@ body {
 .topbar {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 }
 
 .topbar-left {
-  min-width: 236px;
+  min-width: 214px;
   display: flex;
   align-items: center;
 }
@@ -1902,10 +1875,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: thin;
+  padding: 1px 0 3px;
 }
 
 .workflow-step {
@@ -1913,21 +1887,27 @@ body {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
+  gap: 9px;
+  min-height: 46px;
+  padding: 6px 9px;
   border: 1px solid #e0e7ee;
   border-radius: 8px;
   background: #fbfcfd;
 }
 
 .workflow-step-source {
-  flex: 0 1 auto;
+  flex: 1 1 548px;
+  min-width: 520px;
   background: #f7fbfa;
   border-color: #cfe1de;
 }
 
+.workflow-step-output {
+  min-width: 154px;
+}
+
 .workflow-step-template {
-  min-width: 344px;
+  min-width: 330px;
 }
 
 .workflow-step-head {
@@ -1958,12 +1938,23 @@ body {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
 .source-actions {
-  overflow: visible;
+  flex: 1 1 auto;
+  overflow: hidden;
   scrollbar-width: thin;
+}
+
+.source-actions .el-button {
+  flex: 1 1 0;
+  min-width: 106px;
+  max-width: 132px;
+}
+
+.workflow-step-output .el-button {
+  min-width: 88px;
 }
 
 .source-chip.el-button {
@@ -2004,7 +1995,7 @@ body {
 }
 
 .template-dropdown-button {
-  width: 260px;
+  width: 246px;
   justify-content: space-between;
 }
 
@@ -2176,6 +2167,26 @@ body {
   .workflow-bar {
     overflow-x: auto;
     padding-bottom: 2px;
+  }
+
+  .workflow-step-source {
+    flex-basis: 500px;
+    min-width: 492px;
+  }
+
+  .source-actions .el-button {
+    min-width: 98px;
+    max-width: 122px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .workflow-step-template {
+    min-width: 300px;
+  }
+
+  .template-dropdown-button {
+    width: 218px;
   }
 }
 

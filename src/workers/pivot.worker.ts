@@ -16,12 +16,23 @@ self.onmessage = (event: MessageEvent<WorkerMessage>) => {
     }
 
     if (message.type === 'compute') {
+      if (message.datasetId !== datasetId) {
+        post({
+          type: 'error',
+          datasetId: message.datasetId,
+          requestId: message.requestId,
+          message: '数据集已切换，本次计算结果已丢弃',
+        })
+        return
+      }
+
       const result = computePivot(dataset, message.config)
-      post({ type: 'result', requestId: message.requestId, result })
+      post({ type: 'result', datasetId, requestId: message.requestId, result })
     }
   } catch (error) {
     post({
       type: 'error',
+      datasetId: message.type === 'compute' ? message.datasetId : datasetId,
       requestId: message.type === 'compute' ? message.requestId : undefined,
       message: error instanceof Error ? error.message : 'Worker 计算失败',
     })

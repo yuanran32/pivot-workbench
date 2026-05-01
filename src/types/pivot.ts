@@ -81,9 +81,9 @@ export interface PerformanceMetrics {
 
 export type WorkerMessage =
   | { type: 'init'; datasetId: string; data: DataRow[] }
-  | { type: 'compute'; requestId: string; config: PivotConfig }
+  | { type: 'compute'; datasetId: string; requestId: string; config: PivotConfig }
 
 export type WorkerResponse =
   | { type: 'ready'; datasetId: string; rowCount: number }
-  | { type: 'result'; requestId: string; result: PivotMatrixResult }
-  | { type: 'error'; requestId?: string; message: string }
+  | { type: 'result'; datasetId: string; requestId: string; result: PivotMatrixResult }
+  | { type: 'error'; datasetId?: string; requestId?: string; message: string }

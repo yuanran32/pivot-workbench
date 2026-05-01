@@ -1,4 +1,4 @@
-import { shallowRef, ref } from 'vue'
+import { shallowRef, ref, toRaw } from 'vue'
 import type { DataRow, PivotConfig, PivotMatrixResult, WorkerResponse } from '../types/pivot'
 
 export function usePivotWorker() {
@@ -6,6 +6,7 @@ export function usePivotWorker() {
   const loading = ref(false)
   const error = ref('')
   const ready = ref(false)
+  let currentDatasetId = ''
   let latestRequestId = ''
   let worker: Worker | null = null
 
@@ -16,19 +17,23 @@ export function usePivotWorker() {
         const message = event.data
 
         if (message.type === 'ready') {
+          if (message.datasetId !== currentDatasetId) {
+            return
+          }
+
           ready.value = true
           return
         }
 
         if (message.type === 'error') {
-          if (!message.requestId || message.requestId === latestRequestId) {
+          if (isActiveResponse(message.datasetId, message.requestId)) {
             loading.value = false
             error.value = message.message
           }
           return
         }
 
-        if (message.requestId !== latestRequestId) {
+        if (!isActiveResponse(message.datasetId, message.requestId)) {
           return
         }
 
@@ -42,23 +47,41 @@ export function usePivotWorker() {
   }
 
   function initDataset(datasetId: string, data: DataRow[]): void {
+    currentDatasetId = datasetId
+    latestRequestId = ''
     result.value = null
     ready.value = false
+    loading.value = false
     error.value = ''
     ensureWorker().postMessage({ type: 'init', datasetId, data: cloneForWorker(data) })
   }
 
   function compute(config: PivotConfig): void {
+    if (!currentDatasetId) {
+      return
+    }
+
     const requestId = crypto.randomUUID()
     latestRequestId = requestId
     loading.value = true
     error.value = ''
-    ensureWorker().postMessage({ type: 'compute', requestId, config: cloneForWorker(config) })
+    ensureWorker().postMessage({
+      type: 'compute',
+      datasetId: currentDatasetId,
+      requestId,
+      config: cloneForWorker(config),
+    })
   }
 
   function dispose(): void {
     worker?.terminate()
     worker = null
+    currentDatasetId = ''
+    latestRequestId = ''
+  }
+
+  function isActiveResponse(datasetId: string | undefined, requestId: string | undefined): boolean {
+    return (!datasetId || datasetId === currentDatasetId) && (!requestId || requestId === latestRequestId)
   }
 
   return {
@@ -73,5 +96,15 @@ export function usePivotWorker() {
 }
 
 function cloneForWorker<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
+  const rawValue = toRaw(value)
+
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(rawValue)
+    } catch {
+      return JSON.parse(JSON.stringify(rawValue)) as T
+    }
+  }
+
+  return JSON.parse(JSON.stringify(rawValue)) as T
 }

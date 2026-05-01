@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 import { usePivotWorker } from './usePivotWorker'
 import type { PivotConfig, PivotMatrixResult, WorkerResponse } from '../types/pivot'
 
@@ -79,6 +80,20 @@ describe('usePivotWorker', () => {
     expect(workerState.error.value).toBe('')
   })
 
+  it('ignores ready messages from a previous dataset', () => {
+    const workerState = usePivotWorker()
+
+    workerState.initDataset('dataset-1', [])
+    workerState.initDataset('dataset-2', [])
+
+    const worker = MockWorker.instances[0]
+    worker.emit({ type: 'ready', datasetId: 'dataset-1', rowCount: 0 })
+    expect(workerState.ready.value).toBe(false)
+
+    worker.emit({ type: 'ready', datasetId: 'dataset-2', rowCount: 0 })
+    expect(workerState.ready.value).toBe(true)
+  })
+
   it('keeps only the latest compute result when responses arrive out of order', () => {
     const workerState = usePivotWorker()
     workerState.initDataset('dataset-1', [])
@@ -87,15 +102,48 @@ describe('usePivotWorker', () => {
 
     const worker = MockWorker.instances[0]
     expect(worker.messages.slice(1)).toEqual([
-      { type: 'compute', requestId: 'request-1', config: pivotConfig },
-      { type: 'compute', requestId: 'request-2', config: pivotConfig },
+      { type: 'compute', datasetId: 'dataset-1', requestId: 'request-1', config: pivotConfig },
+      { type: 'compute', datasetId: 'dataset-1', requestId: 'request-2', config: pivotConfig },
     ])
 
-    worker.emit({ type: 'result', requestId: 'request-1', result: createResult(1) })
+    worker.emit({ type: 'result', datasetId: 'dataset-1', requestId: 'request-1', result: createResult(1) })
     expect(workerState.result.value).toBeNull()
     expect(workerState.loading.value).toBe(true)
 
-    worker.emit({ type: 'result', requestId: 'request-2', result: createResult(2) })
+    worker.emit({ type: 'result', datasetId: 'dataset-1', requestId: 'request-2', result: createResult(2) })
+    expect(workerState.result.value?.totalRows).toBe(2)
+    expect(workerState.loading.value).toBe(false)
+  })
+
+  it('accepts reactive configs when posting compute requests', () => {
+    const workerState = usePivotWorker()
+    const reactiveConfig = reactive(pivotConfig)
+
+    workerState.initDataset('dataset-1', [])
+    workerState.compute(reactiveConfig)
+
+    const worker = MockWorker.instances[0]
+    expect(worker.messages[1]).toEqual({
+      type: 'compute',
+      datasetId: 'dataset-1',
+      requestId: 'request-1',
+      config: pivotConfig,
+    })
+  })
+
+  it('ignores results from a previous dataset', () => {
+    const workerState = usePivotWorker()
+    workerState.initDataset('dataset-1', [])
+    workerState.compute(pivotConfig)
+    workerState.initDataset('dataset-2', [])
+    workerState.compute(pivotConfig)
+
+    const worker = MockWorker.instances[0]
+    worker.emit({ type: 'result', datasetId: 'dataset-1', requestId: 'request-1', result: createResult(1) })
+    expect(workerState.result.value).toBeNull()
+    expect(workerState.loading.value).toBe(true)
+
+    worker.emit({ type: 'result', datasetId: 'dataset-2', requestId: 'request-2', result: createResult(2) })
     expect(workerState.result.value?.totalRows).toBe(2)
     expect(workerState.loading.value).toBe(false)
   })
@@ -107,11 +155,11 @@ describe('usePivotWorker', () => {
     workerState.compute(pivotConfig)
 
     const worker = MockWorker.instances[0]
-    worker.emit({ type: 'error', requestId: 'request-1', message: 'stale failure' })
+    worker.emit({ type: 'error', datasetId: 'dataset-1', requestId: 'request-1', message: 'stale failure' })
     expect(workerState.error.value).toBe('')
     expect(workerState.loading.value).toBe(true)
 
-    worker.emit({ type: 'error', requestId: 'request-2', message: 'active failure' })
+    worker.emit({ type: 'error', datasetId: 'dataset-1', requestId: 'request-2', message: 'active failure' })
     expect(workerState.error.value).toBe('active failure')
     expect(workerState.loading.value).toBe(false)
   })

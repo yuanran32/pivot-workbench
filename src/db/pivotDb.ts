@@ -1,9 +1,9 @@
 import Dexie, { type Table } from 'dexie'
 import type { DataRow, FieldMeta, PivotConfig } from '../types/pivot'
 
-const DATASET_CACHE_KEY = 'excel-like-pivot:latest-dataset'
-const CONFIG_CACHE_KEY = 'excel-like-pivot:latest-config'
-const TEMPLATES_CACHE_KEY = 'excel-like-pivot:templates'
+const DATASET_CACHE_KEY = 'frontend-pivot-analysis-workbench:latest-dataset'
+const CONFIG_CACHE_KEY = 'frontend-pivot-analysis-workbench:latest-config'
+const TEMPLATES_CACHE_KEY = 'frontend-pivot-analysis-workbench:templates'
 
 export interface CachedDataset {
   id: string
@@ -34,7 +34,7 @@ class PivotDb extends Dexie {
   templates!: Table<PivotTemplate, string>
 
   constructor() {
-    super('excel-like-pivot')
+    super('frontend-pivot-analysis-workbench')
     this.version(1).stores({
       datasets: 'id, importedAt',
       configs: 'id, datasetId, updatedAt',

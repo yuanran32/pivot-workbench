@@ -12,7 +12,7 @@ async function loadSampleData(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear()
-    indexedDB.deleteDatabase('excel-like-pivot')
+    indexedDB.deleteDatabase('frontend-pivot-analysis-workbench')
   })
 })
 

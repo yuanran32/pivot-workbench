@@ -2,7 +2,7 @@
 
 基于 **Vue 3 + TypeScript** 实现的前端数据透视分析工作台，支持 CSV/Excel 数据导入、字段建模、透视配置、Web Worker 聚合计算、透视表渲染、ECharts 图表联动、结果导出与 IndexedDB 本地恢复。
 
-项目早期以 Excel-Like 为原型命名，但当前版本的核心定位已经收敛到“数据导入 -> 透视配置 -> Worker 计算 -> 表格/图表展示 -> 导出/缓存”的前端透视分析闭环，重点展示数据处理型前端应用的工程设计，而不是完整电子表格产品。
+前端透视分析工作台的核心定位是“数据导入 -> 透视配置 -> Worker 计算 -> 表格/图表展示 -> 导出/缓存”的前端透视分析闭环，重点展示数据处理型前端应用的工程设计，而不是完整电子表格产品。
 
 ## 项目定位
 
@@ -375,48 +375,3 @@ UI 层只负责收集配置和展示结果，聚合逻辑集中在 `src/utils/pi
 - 记录真实性能测试数据。
 - 补充截图和流程图。
 
-## 推荐阅读顺序
-
-如果是第一次阅读这个项目，建议按下面顺序看源码：
-
-1. `src/pages/PivotPage.vue`
-2. `src/composables/usePivotWorkspace.ts`
-3. `src/utils/pivotEngine.ts`
-4. `src/composables/usePivotWorker.ts`
-5. `src/workers/pivot.worker.ts`
-6. `src/components/pivot/PivotResultTable.vue`
-7. `src/db/pivotDb.ts`
-8. `src/components/pivot/PivotChart.vue`
-
-这样可以先理解页面编排和数据流，再深入计算、Worker、渲染和缓存。
-
-## 项目摘要
-
-项目名称建议：
-
-> 前端透视分析工作台
-
-一句话描述：
-
-> 基于 Vue 3 + TypeScript 实现前端透视分析工作台，支持 CSV/Excel 导入、字段建模、Web Worker 聚合计算、透视表渲染、ECharts 图表联动、结果导出与 IndexedDB 本地恢复。
-
-项目特性摘要：
-
-- 设计 `DataRow[] + PivotConfig -> PivotMatrixResult` 的纯计算透视引擎，支持行列维度、筛选、排序和 `sum/count/avg/min/max` 聚合，并通过单元测试覆盖核心计算路径。
-- 使用 Web Worker 承载透视聚合计算，通过 `datasetId + requestId` 丢弃过期结果，降低连续切换数据集或配置时旧结果覆盖新视图的风险。
-- 基于 IndexedDB 和 localStorage fallback 实现数据集、透视配置与分析模板的本地恢复，提高刷新后的使用连续性。
-- 实现大结果集下的基础虚拟滚动和性能面板，记录导入、计算、渲染等阶段耗时，用于分析 10k/50k/100k 行数据场景下的前端性能瓶颈。
-- 集成 ECharts 和 SheetJS，支持透视结果图表联动、CSV/Excel 导出和图表 PNG 导出，形成从导入到分析再到输出的闭环。
-
-## 总结
-
-这个项目的重点不是“做一个像电子表格的界面”，而是展示前端如何处理数据分析类应用中的导入、建模、计算、渲染、缓存和导出问题。
-
-阅读或维护这个项目时，可以重点关注下面几个问题：
-
-- 为什么不做完整电子表格，而是聚焦透视分析？
-- 为什么透视计算要放到 Worker？
-- 透视引擎如何组织分组、聚合和总计？
-- 大数据场景下瓶颈在计算、传输还是渲染？
-- IndexedDB 失败时为什么需要 localStorage fallback？
-- 当前限制是什么，下一步如何验证和优化？

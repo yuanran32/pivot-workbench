@@ -40,9 +40,13 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import type { BarSeriesOption, LineSeriesOption, PieSeriesOption } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import type { GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components'
+import { init, use } from 'echarts/core'
 import type { ComposeOption, ECharts } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
 import type { PivotMatrixResult } from '../../types/pivot'
 import { formatCell } from '../../utils/format'
 
@@ -68,8 +72,8 @@ const chartTypeOptions: Array<{ label: string; value: ChartType }> = [
   { label: '饼图', value: 'pie' },
 ]
 let chart: ECharts | null = null
-let echartsCore: typeof import('echarts/core') | null = null
-let echartsReady: Promise<typeof import('echarts/core')> | null = null
+
+use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 const chartTitle = computed(() => props.result?.columns[0]?.label ?? props.result?.totalColumns[0]?.label ?? '首个指标')
 
@@ -96,8 +100,7 @@ async function renderChart(): Promise<void> {
     return
   }
 
-  const echarts = await loadEcharts()
-  chart ??= echarts.init(chartEl.value)
+  chart ??= init(chartEl.value)
   chart.setOption(buildOption(props.result), true)
   chart.resize()
 }
@@ -117,33 +120,6 @@ async function exportPng(): Promise<void> {
   })
   link.download = 'current-chart.png'
   link.click()
-}
-
-async function loadEcharts(): Promise<typeof import('echarts/core')> {
-  if (echartsCore) {
-    return echartsCore
-  }
-
-  echartsReady ??= Promise.all([
-    import('echarts/core'),
-    import('echarts/charts'),
-    import('echarts/components'),
-    import('echarts/renderers'),
-  ]).then(([core, charts, components, renderers]) => {
-    core.use([
-      charts.BarChart,
-      charts.LineChart,
-      charts.PieChart,
-      components.GridComponent,
-      components.LegendComponent,
-      components.TooltipComponent,
-      renderers.CanvasRenderer,
-    ])
-    echartsCore = core
-    return core
-  })
-
-  return echartsReady
 }
 
 function buildOption(result: PivotMatrixResult): ChartOption {

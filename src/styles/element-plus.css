@@ -1,0 +1,165 @@
+/* Element Plus integration: keep library controls dense inside the spreadsheet workspace. */
+.hidden-file-input {
+  display: none;
+}
+
+.toolbar .el-button,
+.toolbar .el-select {
+  flex: 0 0 auto;
+}
+
+.toolbar .el-button + .el-button,
+.field-actions .el-button + .el-button,
+.benchmark-actions .el-button + .el-button,
+.more-menu-section .el-button + .el-button,
+.more-menu-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.dataset-chip.el-button {
+  min-height: 26px;
+  height: auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.dataset-chip.el-button > span {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.more-menu-popover.el-popper {
+  padding: 0;
+}
+
+.element-more-menu.more-menu-panel {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.more-menu-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.more-menu-section .el-button,
+.more-menu-actions .el-button {
+  width: 100%;
+}
+
+.field-toolbar .el-input,
+.value-row .el-select,
+.filter-row .el-select,
+.filter-row .el-input,
+.sort-row .el-select {
+  width: 100%;
+}
+
+.bucket-row .el-button + .el-button,
+.value-row .el-button + .el-button,
+.filter-row .el-button + .el-button {
+  margin-left: 0;
+}
+
+.field-actions .el-button {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.el-button.icon-button {
+  width: 28px;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0;
+}
+
+.result-tools .el-select,
+.result-tools .el-input-number {
+  width: 104px;
+}
+
+.result-tools .el-input-number .el-input__wrapper {
+  padding-left: 8px;
+  padding-right: 26px;
+}
+
+.chart-type-select {
+  width: 110px;
+}
+
+.result-tabs.el-segmented {
+  --el-segmented-item-selected-color: var(--accent-dark);
+  --el-segmented-item-selected-bg-color: #e7f2f0;
+  flex: 0 0 auto;
+  margin-bottom: 0;
+}
+
+.result-tabs.el-segmented .el-segmented__item {
+  min-height: 32px;
+}
+
+@media (max-width: 1023px) {
+  .mobile-workspace-tabs.el-segmented {
+    --el-segmented-item-selected-color: #ffffff;
+    --el-segmented-item-selected-bg-color: var(--accent);
+    display: flex;
+    width: 100%;
+    min-height: 36px;
+  }
+
+  .mobile-workspace-tabs.el-segmented .el-segmented__group {
+    width: 100%;
+  }
+
+  .mobile-workspace-tabs.el-segmented .el-segmented__item {
+    flex: 1 1 0;
+  }
+}
+
+.el-button {
+  background-color: var(--el-button-bg-color);
+  background-image: none;
+  border-color: var(--el-button-border-color);
+  color: var(--el-button-text-color);
+}
+
+.el-button:hover,
+.el-button:focus {
+  background-color: var(--el-button-hover-bg-color);
+  border-color: var(--el-button-hover-border-color);
+  color: var(--el-button-hover-text-color);
+}
+
+.el-button.is-disabled,
+.el-button.is-disabled:hover,
+.el-button.is-disabled:focus {
+  background-color: var(--el-button-disabled-bg-color);
+  border-color: var(--el-button-disabled-border-color);
+  color: var(--el-button-disabled-text-color);
+}
+
+.dataset-chip.el-button {
+  background: #f8fafb;
+  border-color: #dbe5ec;
+  color: #526173;
+}
+
+.dataset-chip.el-button:hover,
+.dataset-chip.el-button:focus {
+  background: #f8fafb;
+  border-color: #a8b5c3;
+  color: #526173;
+}
+

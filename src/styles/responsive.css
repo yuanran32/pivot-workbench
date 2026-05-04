@@ -1,0 +1,118 @@
+@media (min-width: 1440px) {
+  .workspace {
+    grid-template-columns: 260px 348px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  body {
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .topbar {
+    grid-template-columns: minmax(180px, 0.65fr) minmax(0, 2.35fr);
+  }
+
+  .toolbar {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 2px;
+  }
+
+  .workspace {
+    grid-template-columns: minmax(220px, 0.75fr) minmax(320px, 0.95fr) minmax(360px, 1.8fr);
+    align-items: stretch;
+  }
+
+  .result-workspace {
+    grid-column: auto;
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  body {
+    overflow: auto;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .toolbar {
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .toolbar-group {
+    flex: 0 0 auto;
+  }
+
+  .mobile-workspace-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mobile-workspace-tabs button {
+    min-height: 36px;
+  }
+
+  .mobile-workspace-tabs button.active {
+    color: #ffffff;
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace > .mobile-hidden {
+    display: none;
+  }
+
+  .field-panel,
+  .config-panel,
+  .result-workspace {
+    min-height: 520px;
+  }
+
+  .result-head {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 8px 10px;
+  }
+
+  .result-tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .performance-badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .field-actions {
+    opacity: 1;
+  }
+}
+

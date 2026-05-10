@@ -23,6 +23,7 @@ export function usePivotWorkspace() {
     rawRows,
     fields,
     datasetId,
+    datasetName,
     datasetSummary,
     setParsedDataset,
     restoreDataset,
@@ -258,10 +259,16 @@ export function usePivotWorkspace() {
     clearMetrics()
   }
 
+  function applyAgentConfig(config: Parameters<typeof normalizeConfig>[0]): void {
+    setConfig(normalizeConfig(config))
+    activeResultTab.value = 'pivot'
+  }
+
   return {
     activeResultTab,
     rawRows,
     fields,
+    datasetName,
     datasetSummary,
     pivotConfig,
     templateName,
@@ -298,5 +305,6 @@ export function usePivotWorkspace() {
     handleRenameTemplate,
     handleClearCache,
     generateBenchmark,
+    applyAgentConfig,
   }
 }

@@ -1,6 +1,6 @@
 @media (min-width: 1440px) {
   .workspace {
-    grid-template-columns: 260px 348px minmax(0, 1fr);
+    grid-template-columns: 250px 340px minmax(460px, 1fr) 360px;
   }
 }
 
@@ -26,11 +26,12 @@
   }
 
   .workspace {
-    grid-template-columns: minmax(220px, 0.75fr) minmax(320px, 0.95fr) minmax(360px, 1.8fr);
+    grid-template-columns: minmax(210px, 0.7fr) minmax(300px, 0.9fr) minmax(340px, 1.6fr) minmax(300px, 0.9fr);
     align-items: stretch;
   }
 
-  .result-workspace {
+  .result-workspace,
+  .agent-panel {
     grid-column: auto;
     height: 100%;
     min-height: 0;
@@ -66,7 +67,7 @@
 
   .mobile-workspace-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
 
@@ -90,7 +91,8 @@
 
   .field-panel,
   .config-panel,
-  .result-workspace {
+  .result-workspace,
+  .agent-panel {
     min-height: 520px;
   }
 
@@ -115,4 +117,3 @@
     opacity: 1;
   }
 }
-

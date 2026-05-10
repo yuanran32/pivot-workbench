@@ -1,33 +1,106 @@
 <template>
-  <main class="app-shell">
-    <PivotToolbar
-      v-model:template-name="templateName"
-      v-model:selected-template-id="selectedTemplateId"
-      :dataset-summary="datasetSummary"
-      :fields="fields"
-      :has-pivot-result="pivotResult !== null"
-      :has-rows="rawRows.length > 0"
-      :metrics="performanceMetrics"
-      :row-count="rawRows.length"
-      :rows="rawRows"
-      :templates="templates"
-      @import-csv="handleFileChange"
-      @import-excel="handleExcelFileChange"
-      @load-sample="loadSample"
-      @export-pivot-xlsx="handleExportPivotXlsx"
-      @export-raw-xlsx="handleExportRawXlsx"
-      @export-pivot-csv="handleExportPivot"
-      @export-raw-csv="handleExportRaw"
-      @export-chart-png="handleExportChartPng"
-      @save-template="handleSaveTemplate"
-      @apply-template="handleApplyTemplate"
-      @delete-template="handleDeleteTemplate"
-      @delete-template-by-id="handleDeleteTemplateById"
-      @rename-template="handleRenameTemplate"
-      @clear-cache="handleClearCache"
-      @generate-benchmark="generateBenchmark"
-      @quick-demo="handleQuickDemo"
-    />
+  <main class="app-shell compact-workspace">
+    <section class="workspace-statusbar panel">
+      <div class="workspace-dataset-status">
+        <h2>{{ rawRows.length > 0 ? datasetName : '尚未选择数据集' }}</h2>
+        <p>{{ workspaceSummary }}</p>
+      </div>
+      <div class="workspace-actions">
+        <RouterLink
+          class="workspace-link-button"
+          to="/datasets"
+        >
+          切换数据集
+        </RouterLink>
+        <ElButton
+          v-if="rawRows.length === 0"
+          @click="handleQuickDemo"
+        >
+          使用示例数据
+        </ElButton>
+        <ElDropdown
+          trigger="click"
+          @command="handleTemplateCommand"
+        >
+          <ElButton :disabled="rawRows.length === 0">
+            {{ selectedTemplateLabel }}
+          </ElButton>
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem
+                v-if="templates.length === 0"
+                command="noop"
+                disabled
+              >
+                暂无模板
+              </ElDropdownItem>
+              <ElDropdownItem
+                v-for="template in templates"
+                :key="template.id"
+                :command="template.id"
+              >
+                {{ template.name }}
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+        <ElButton
+          :disabled="rawRows.length === 0"
+          @click="saveTemplateFromPrompt"
+        >
+          保存模板
+        </ElButton>
+        <ElDropdown
+          trigger="click"
+          @command="handleExportCommand"
+        >
+          <ElButton :disabled="rawRows.length === 0 && !pivotResult">
+            导出
+          </ElButton>
+          <template #dropdown>
+            <ElDropdownMenu>
+              <ElDropdownItem
+                command="pivot-csv"
+                :disabled="!pivotResult"
+              >
+                透视结果 CSV
+              </ElDropdownItem>
+              <ElDropdownItem
+                command="pivot-xlsx"
+                :disabled="!pivotResult"
+              >
+                透视结果 Excel
+              </ElDropdownItem>
+              <ElDropdownItem
+                command="raw-csv"
+                :disabled="rawRows.length === 0"
+              >
+                原始数据 CSV
+              </ElDropdownItem>
+              <ElDropdownItem
+                command="raw-xlsx"
+                :disabled="rawRows.length === 0"
+              >
+                原始数据 Excel
+              </ElDropdownItem>
+              <ElDropdownItem
+                command="chart-png"
+                :disabled="!pivotResult"
+              >
+                当前图表 PNG
+              </ElDropdownItem>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+        <ElButton
+          type="primary"
+          :disabled="rawRows.length === 0"
+          @click="agentDrawerOpen = true"
+        >
+          AI 分析
+        </ElButton>
+      </div>
+    </section>
 
     <ElSegmented
       v-model="activePaneModel"
@@ -79,20 +152,58 @@
         @generate="generateBenchmark"
       />
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="agentDrawerOpen"
+        class="drawer-backdrop"
+        @click.self="agentDrawerOpen = false"
+      >
+        <aside
+          class="ai-drawer"
+          aria-label="AI 分析助手"
+        >
+          <div class="ai-drawer-head">
+            <div>
+              <h2>AI 分析助手</h2>
+              <p>{{ rawRows.length }} 行 / {{ fields.length }} 字段</p>
+            </div>
+            <ElButton
+              size="small"
+              @click="agentDrawerOpen = false"
+            >
+              关闭
+            </ElButton>
+          </div>
+          <AgentPanel
+            class="ai-drawer-panel"
+            :dataset-name="datasetName"
+            :rows="rawRows"
+            :fields="fields"
+            :pivot-config="pivotConfig"
+            :pivot-result="pivotResult"
+            @apply-config="applyAgentConfig"
+          />
+        </aside>
+      </div>
+    </Teleport>
   </main>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import AgentPanel from '../components/agent/AgentPanel.vue'
 import FieldPanel from '../components/pivot/FieldPanel.vue'
 import PivotConfigurator from '../components/pivot/PivotConfigurator.vue'
 import PivotResultWorkspace from '../components/pivot/PivotResultWorkspace.vue'
-import PivotToolbar from '../components/pivot/PivotToolbar.vue'
 import { usePivotWorkspace } from '../composables/usePivotWorkspace'
 
+type ExportCommand = 'pivot-csv' | 'pivot-xlsx' | 'raw-csv' | 'raw-xlsx' | 'chart-png'
 type WorkspacePane = 'fields' | 'config' | 'result'
 
 const activePane = ref<WorkspacePane>('result')
+const agentDrawerOpen = ref(false)
 const resultWorkspaceRef = ref<{ exportChartPng: () => Promise<void> } | null>(null)
 const activePaneModel = computed({
   get: () => activePane.value,
@@ -109,7 +220,7 @@ const workspacePaneOptions: Array<{ label: string; value: WorkspacePane }> = [
 const {
   rawRows,
   fields,
-  datasetSummary,
+  datasetName,
   pivotConfig,
   templateName,
   selectedTemplateId,
@@ -132,8 +243,6 @@ const {
   removeFilter,
   updateSort,
   updateRenderedRows,
-  handleFileChange,
-  handleExcelFileChange,
   loadSample,
   handleExportPivot,
   handleExportPivotXlsx,
@@ -141,12 +250,21 @@ const {
   handleExportRawXlsx,
   handleSaveTemplate,
   handleApplyTemplate,
-  handleDeleteTemplate,
-  handleDeleteTemplateById,
-  handleRenameTemplate,
-  handleClearCache,
   generateBenchmark,
+  applyAgentConfig,
 } = usePivotWorkspace()
+const workspaceSummary = computed(() => {
+  if (rawRows.value.length === 0) {
+    return '请先从数据集页导入或选择数据。'
+  }
+
+  const resultText = pivotResult.value ? ` · ${pivotResult.value.rows.length} 组 · ${pivotResult.value.elapsedMs}ms` : ''
+  return `${rawRows.value.length} 行 · ${fields.value.length} 字段${resultText}`
+})
+const selectedTemplateLabel = computed(() => {
+  const selected = templates.value.find((template) => template.id === selectedTemplateId.value)
+  return selected?.name ?? '应用模板'
+})
 
 async function handleQuickDemo(): Promise<void> {
   await loadSample()
@@ -159,5 +277,46 @@ async function handleExportChartPng(): Promise<void> {
   activePane.value = 'result'
   await nextTick()
   await resultWorkspaceRef.value?.exportChartPng()
+}
+
+function handleTemplateCommand(command: string | number | object): void {
+  const id = String(command)
+  if (!id || id === 'noop') {
+    return
+  }
+
+  selectedTemplateId.value = id
+  handleApplyTemplate()
+}
+
+async function saveTemplateFromPrompt(): Promise<void> {
+  const fallbackName = templateName.value || `分析模板 ${new Date().toLocaleDateString('zh-CN')}`
+  const name = window.prompt('保存为模板', fallbackName)?.trim()
+  if (!name) {
+    return
+  }
+
+  templateName.value = name
+  await handleSaveTemplate()
+}
+
+async function handleExportCommand(command: string | number | object): Promise<void> {
+  switch (String(command) as ExportCommand) {
+    case 'pivot-csv':
+      handleExportPivot()
+      break
+    case 'pivot-xlsx':
+      await handleExportPivotXlsx()
+      break
+    case 'raw-csv':
+      handleExportRaw()
+      break
+    case 'raw-xlsx':
+      await handleExportRawXlsx()
+      break
+    case 'chart-png':
+      await handleExportChartPng()
+      break
+  }
 }
 </script>

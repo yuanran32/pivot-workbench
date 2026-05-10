@@ -85,7 +85,7 @@ body {
 }
 
 .workspace {
-  grid-template-columns: 260px 348px minmax(0, 1fr);
+  grid-template-columns: 240px 320px minmax(0, 1fr) 340px;
   gap: 12px;
 }
 
@@ -231,4 +231,3 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-

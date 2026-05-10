@@ -66,4 +66,14 @@ export default tseslint.config(
       'vue/no-v-html': 'off',
     },
   },
+  {
+    files: ['server/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        fetch: 'readonly',
+        process: 'readonly',
+      },
+    },
+  },
 )

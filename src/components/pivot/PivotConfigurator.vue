@@ -91,82 +91,102 @@
       </div>
     </div>
 
-    <div class="config-section">
+    <div :class="['config-section', 'collapsible-section', { collapsed: !filtersOpen }]">
       <div class="section-title">
-        <h3>Filters 筛选</h3>
+        <button
+          class="section-toggle"
+          type="button"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <span>Filters 筛选</span>
+          <span>{{ filtersOpen ? '−' : '+' }}</span>
+        </button>
         <ElButton
+          v-if="filtersOpen"
           size="small"
           :disabled="fields.length === 0"
-          @click="$emit('add-filter')"
+          @click="handleAddFilter"
         >
           添加筛选
         </ElButton>
       </div>
 
-      <div
-        v-if="config.filters.length === 0"
-        class="drop-empty"
-      >
-        可按文本、数字范围或空值筛选
-      </div>
-      <div
-        v-for="(filter, index) in config.filters"
-        :key="index"
-        class="filter-row"
-      >
-        <ElSelect
-          :model-value="filter.field"
-          size="small"
-          @change="(field: string) => updateFilterField(index, filter, field)"
+      <div v-if="filtersOpen">
+        <div
+          v-if="config.filters.length === 0"
+          class="drop-empty"
         >
-          <ElOption
-            v-for="field in fields"
-            :key="field.key"
-            :label="field.label"
-            :value="field.key"
-          />
-        </ElSelect>
-        <ElSelect
-          :model-value="filter.operator"
-          size="small"
-          @change="(operator: FilterOperator) => updateFilterOperator(index, filter, operator)"
+          可按文本、数字范围或空值筛选
+        </div>
+        <div
+          v-for="(filter, index) in config.filters"
+          :key="index"
+          class="filter-row"
         >
-          <ElOption
-            v-for="option in filterOperatorOptions"
-            :key="option.value"
-            :label="option.label"
-            :value="option.value"
+          <ElSelect
+            :model-value="filter.field"
+            size="small"
+            @change="(field: string) => updateFilterField(index, filter, field)"
+          >
+            <ElOption
+              v-for="field in fields"
+              :key="field.key"
+              :label="field.label"
+              :value="field.key"
+            />
+          </ElSelect>
+          <ElSelect
+            :model-value="filter.operator"
+            size="small"
+            @change="(operator: FilterOperator) => updateFilterOperator(index, filter, operator)"
+          >
+            <ElOption
+              v-for="option in filterOperatorOptions"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </ElSelect>
+          <ElInput
+            v-if="filter.operator !== 'notEmpty'"
+            :model-value="filter.value ?? ''"
+            size="small"
+            placeholder="值"
+            @input="(value: string) => updateFilterValue(index, filter, value)"
           />
-        </ElSelect>
-        <ElInput
-          v-if="filter.operator !== 'notEmpty'"
-          :model-value="filter.value ?? ''"
-          size="small"
-          placeholder="值"
-          @input="(value: string) => updateFilterValue(index, filter, value)"
-        />
-        <ElInput
-          v-if="filter.operator === 'between'"
-          :model-value="filter.valueTo ?? ''"
-          size="small"
-          placeholder="结束值"
-          @input="(valueTo: string) => updateFilterValueTo(index, filter, valueTo)"
-        />
-        <ElButton
-          class="icon-button danger"
-          size="small"
-          :icon="Close"
-          title="删除筛选"
-          @click="$emit('remove-filter', index)"
-        />
+          <ElInput
+            v-if="filter.operator === 'between'"
+            :model-value="filter.valueTo ?? ''"
+            size="small"
+            placeholder="结束值"
+            @input="(valueTo: string) => updateFilterValueTo(index, filter, valueTo)"
+          />
+          <ElButton
+            class="icon-button danger"
+            size="small"
+            :icon="Close"
+            title="删除筛选"
+            @click="$emit('remove-filter', index)"
+          />
+        </div>
       </div>
     </div>
 
-    <div class="config-section">
+    <div :class="['config-section', 'collapsible-section', { collapsed: !sortOpen }]">
       <div class="section-title">
-        <h3>Sort 排序</h3>
+        <button
+          class="section-toggle"
+          type="button"
+          @click="sortOpen = !sortOpen"
+        >
+          <span>Sort 排序</span>
+          <span>{{ sortOpen ? '−' : '+' }}</span>
+        </button>
       </div>
-      <div class="sort-row">
+      <div
+        v-if="sortOpen"
+        class="sort-row"
+      >
         <ElSelect
           :model-value="config.sort.target"
           size="small"
@@ -233,6 +253,8 @@ const emit = defineEmits<{
 }>()
 
 const valueDragOver = ref(false)
+const filtersOpen = ref(false)
+const sortOpen = ref(false)
 
 const aggregatorOptions: Array<{ label: string; value: Aggregator }> = [
   { label: '求和', value: 'sum' },
@@ -309,6 +331,11 @@ function updateSortDirection(direction: SortDirection): void {
     ...props.config.sort,
     direction,
   })
+}
+
+function handleAddFilter(): void {
+  filtersOpen.value = true
+  emit('add-filter')
 }
 
 function handleValueDragStart(event: DragEvent, index: number): void {

@@ -113,7 +113,7 @@
 .workspace {
   margin-top: 12px;
   display: grid;
-  grid-template-columns: 260px 360px minmax(0, 1fr);
+  grid-template-columns: 240px 320px minmax(0, 1fr) 340px;
   gap: 12px;
   align-items: start;
 }
@@ -146,8 +146,8 @@
 
 .field-panel,
 .config-panel,
-.result-workspace {
+.result-workspace,
+.agent-panel {
   position: sticky;
   top: 12px;
 }
-

@@ -1,7 +1,7 @@
 <template>
-  <PivotPage />
+  <RouterView />
 </template>
 
 <script setup lang="ts">
-import PivotPage from './pages/PivotPage.vue'
+import { RouterView } from 'vue-router'
 </script>

@@ -9,6 +9,7 @@ import { ElSegmented } from 'element-plus/es/components/segmented/index.mjs'
 import { provideGlobalConfig } from 'element-plus/es/components/config-provider/index.mjs'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import App from './App.vue'
+import { router } from './router'
 import 'element-plus/es/components/button/style/css.mjs'
 import 'element-plus/es/components/dropdown/style/css.mjs'
 import 'element-plus/es/components/icon/style/css.mjs'
@@ -35,6 +36,7 @@ const elementPlusComponents = [
 elementPlusComponents.forEach((component) => {
   app.use(component)
 })
+app.use(router)
 provideGlobalConfig({ locale: zhCn }, app, true)
 
 app.mount('#app')

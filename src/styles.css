@@ -7,3 +7,5 @@
 @import './styles/responsive.css';
 @import './styles/element-plus.css';
 @import './styles/workflow.css';
+@import './styles/agent.css';
+@import './styles/shell.css';

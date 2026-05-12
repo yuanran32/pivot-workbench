@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
 async function loadSampleData(page: Page): Promise<void> {
-  await page.goto('/')
+  await page.goto('/#/workspace')
   await page.getByRole('button', { name: '示例数据' }).click()
 
   await expect(page.getByText('7 / 7 个字段')).toBeVisible()
+  await page.locator('.result-tabs').getByText('透视表').click()
   await expect(page.getByRole('heading', { name: '透视结果' })).toBeVisible()
   await expect(page.getByText(/240 行参与计算/)).toBeVisible()
 }
@@ -50,15 +51,15 @@ test('saves and applies pivot templates', async ({ page }) => {
     expect(dialog.message()).toBe('保存为模板')
     await dialog.accept('E2E 默认模板')
   })
-  await page.getByRole('button', { name: '保存为模板' }).click()
+  await page.getByRole('button', { name: '保存模板' }).click()
   await expect(page.getByRole('button', { name: /E2E 默认模板/ })).toBeVisible()
 
-  await page.locator('.template-dropdown-button').click()
-  await page.getByText('销售按区域分布').click()
+  await page.getByRole('button', { name: /E2E 默认模板/ }).click()
+  await page.getByRole('menuitem', { name: '销售按区域分布' }).click()
   await expect(page.getByRole('columnheader', { name: 'region' })).toBeVisible()
 
-  await page.locator('.template-dropdown-button').click()
-  await page.getByText('E2E 默认模板').click()
+  await page.getByRole('button', { name: '销售按区域分布' }).click()
+  await page.getByRole('menuitem', { name: 'E2E 默认模板' }).click()
   await expect(page.getByRole('columnheader', { name: 'date' })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: '总计 · sales sum' })).toBeVisible()
 })
@@ -68,7 +69,7 @@ test('exports the pivot result as CSV', async ({ page }) => {
 
   await page.getByRole('button', { name: '导出' }).click()
   const downloadPromise = page.waitForEvent('download')
-  await page.getByRole('menuitem', { name: '透视结果 (CSV)' }).click()
+  await page.getByRole('menuitem', { name: '透视结果 CSV' }).click()
   const download = await downloadPromise
 
   expect(download.suggestedFilename()).toBe('pivot-result.csv')

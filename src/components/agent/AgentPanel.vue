@@ -30,11 +30,47 @@
       </div>
 
       <div
-        v-if="lastResponse"
+        v-if="lastResponse || currentRun"
         class="agent-result"
       >
         <div
-          v-if="lastResponse.plan.length > 0"
+          v-if="currentRun"
+          class="agent-block agent-run-block"
+        >
+          <div class="agent-block-title">
+            <h3>任务执行</h3>
+            <span
+              class="agent-run-status"
+              :class="currentRun.status"
+            >
+              {{ runStatusLabel }}
+            </span>
+          </div>
+          <ol class="agent-steps">
+            <li
+              v-for="step in currentRun.steps"
+              :key="step.id"
+              class="agent-step"
+              :class="step.status"
+            >
+              <div class="agent-step-head">
+                <span>{{ step.action?.type ?? step.title }}</span>
+                <small>{{ stepDuration(step) }}</small>
+              </div>
+              <p>{{ step.title }}</p>
+              <pre v-if="step.action?.arguments">{{ summarizeArguments(step.action.arguments) }}</pre>
+              <p
+                v-if="step.observation"
+                class="agent-observation"
+              >
+                {{ step.observation.summary }}
+              </p>
+            </li>
+          </ol>
+        </div>
+
+        <div
+          v-if="lastResponse?.plan.length"
           class="agent-block"
         >
           <h3>分析计划</h3>
@@ -53,13 +89,12 @@
           class="agent-block"
         >
           <div class="agent-block-title">
-            <h3>推荐透视配置</h3>
+            <h3>透视配置</h3>
             <ElButton
-              class="primary-button"
               size="small"
               @click="handleApplyConfig"
             >
-              应用配置
+              重新应用
             </ElButton>
           </div>
           <pre>{{ stringifyConfig(lastSuggestedConfig) }}</pre>
@@ -104,7 +139,7 @@
           type="textarea"
           :rows="3"
           resize="none"
-          placeholder="例如：帮我分析不同地区的销售额表现，并生成一个结论报告"
+          placeholder="例如：帮我分析不同地区的销售额表现，并生成结论报告"
           :disabled="loading"
         />
         <ElButton
@@ -121,8 +156,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { useAnalysisAgent } from '../../composables/useAnalysisAgent'
+import type { AgentStep } from '../../types/agent'
 import type { DataRow, FieldMeta, PivotConfig, PivotMatrixResult } from '../../types/pivot'
 
 const props = defineProps<{
@@ -147,6 +183,7 @@ const {
   lastResponse,
   lastSuggestedConfig,
   lastReport,
+  currentRun,
   canSend,
   sendMessage,
   applySuggestedConfig,
@@ -158,6 +195,23 @@ const {
   pivotConfig: toRef(props, 'pivotConfig'),
   pivotResult: toRef(props, 'pivotResult'),
   applyConfig: (config) => emit('applyConfig', config),
+})
+
+const runStatusLabel = computed(() => {
+  switch (currentRun.value?.status) {
+    case 'planning':
+      return '规划中'
+    case 'executing':
+      return '执行中'
+    case 'completed':
+      return '已完成'
+    case 'failed':
+      return '失败'
+    case 'waiting':
+      return '等待中'
+    default:
+      return '空闲'
+  }
 })
 
 async function handleSubmit(): Promise<void> {
@@ -188,6 +242,19 @@ function downloadReport(): void {
 
 function stringifyConfig(config: PivotConfig): string {
   return JSON.stringify(config, null, 2)
+}
+
+function summarizeArguments(args: unknown): string {
+  return JSON.stringify(args, null, 2)
+}
+
+function stepDuration(step: AgentStep): string {
+  if (!step.startedAt) {
+    return step.status
+  }
+
+  const end = step.finishedAt ?? Date.now()
+  return `${Math.max(0, end - step.startedAt)}ms`
 }
 
 function formatTime(timestamp: number): string {

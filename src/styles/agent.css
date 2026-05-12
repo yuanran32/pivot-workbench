@@ -120,6 +120,89 @@
   word-break: break-word;
 }
 
+.agent-run-status {
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.agent-run-status.executing,
+.agent-run-status.planning {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.agent-run-status.completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.agent-run-status.failed {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.agent-steps {
+  display: grid;
+  gap: 8px;
+  padding-left: 0;
+  list-style: none;
+}
+
+.agent-step {
+  border-left: 3px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 6px 8px;
+  background: #f8fafc;
+}
+
+.agent-step.running {
+  border-left-color: #0284c7;
+}
+
+.agent-step.success {
+  border-left-color: #16a34a;
+}
+
+.agent-step.failed {
+  border-left-color: #dc2626;
+}
+
+.agent-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #172033;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.agent-step-head small {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.agent-step p {
+  margin: 4px 0 0;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.agent-step pre {
+  max-height: 120px;
+  margin-top: 6px;
+}
+
+.agent-observation {
+  color: #0f766e;
+}
+
 .agent-status,
 .agent-error {
   margin: 0;

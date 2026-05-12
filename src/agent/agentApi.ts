@@ -11,14 +11,17 @@ export async function requestAgentChat(request: AgentChatRequest): Promise<Agent
 
   const body = (await response.json()) as Partial<AgentChatResponse> & { error?: string }
   if (!response.ok) {
-    throw new Error(body.error || body.reply || 'Agent 请求失败。')
+    throw new Error(body.error || body.reply || 'Agent request failed.')
   }
 
   return {
-    reply: body.reply ?? '已完成分析。',
+    reply: body.reply ?? 'Analysis completed.',
     plan: body.plan ?? [],
+    actions: body.actions ?? [],
     toolCalls: body.toolCalls ?? [],
     suggestedConfig: body.suggestedConfig ?? null,
     report: body.report ?? null,
+    finalReport: body.finalReport ?? body.report ?? null,
+    done: body.done ?? false,
   }
 }

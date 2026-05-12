@@ -119,8 +119,10 @@ function runLocalFallbackAgent(payload) {
   const context = payload.context ?? {}
   const fields = Array.isArray(context.fields) ? context.fields : []
   const goal = getGoal(payload)
+  const failedObservation = getLatestFailedObservation(payload)
+  const avoidFieldKeys = failedObservation ? getReferencedFieldKeys(failedObservation, fields) : new Set()
   const dimension = pickDimensionField(fields, goal)
-  const measure = pickMeasureField(fields, goal)
+  const measure = pickMeasureField(fields, goal, avoidFieldKeys)
   const values = measure
     ? [
         {
@@ -150,7 +152,9 @@ function runLocalFallbackAgent(payload) {
     {
       id: 'run-pivot',
       type: 'runPivot',
-      reason: `Group by ${dimension?.key ?? 'the first field'} and aggregate ${measure?.key ?? 'available values'}.`,
+      reason: failedObservation
+        ? `Recover from the failed action and aggregate ${measure?.key ?? 'available values'} by ${dimension?.key ?? 'the first field'}.`
+        : `Group by ${dimension?.key ?? 'the first field'} and aggregate ${measure?.key ?? 'available values'}.`,
       arguments: {
         config: suggestedConfig,
       },
@@ -203,6 +207,8 @@ function buildPlanPrompt(payload) {
     userGoal: getGoal(payload),
     context: payload.context,
     messages: payload.messages,
+    previousObservations: payload.observations,
+    previousSteps: payload.steps,
   })
 }
 
@@ -333,6 +339,7 @@ function buildFinalReport(payload) {
 function pickDimensionField(fields, goal) {
   const dimensionFields = fields.filter((field) => field.type !== 'number')
   return (
+    findFieldByKeywords(dimensionFields, goal, ['渠道', 'channel']) ??
     findFieldByKeywords(dimensionFields, goal, ['地区', '区域', '省份', '城市', 'region', 'area', 'city']) ??
     findFieldByKeywords(dimensionFields, goal, ['月份', '日期', '时间', 'month', 'date', 'time']) ??
     dimensionFields[0] ??
@@ -341,11 +348,11 @@ function pickDimensionField(fields, goal) {
   )
 }
 
-function pickMeasureField(fields, goal) {
-  const numberFields = fields.filter((field) => field.type === 'number')
+function pickMeasureField(fields, goal, avoidFieldKeys = new Set()) {
+  const numberFields = fields.filter((field) => field.type === 'number' && !avoidFieldKeys.has(field.key))
   return (
-    findFieldByKeywords(numberFields, goal, ['销售', '金额', '收入', '营收', 'sales', 'amount', 'revenue']) ??
     findFieldByKeywords(numberFields, goal, ['利润', 'profit']) ??
+    findFieldByKeywords(numberFields, goal, ['销售', '金额', '收入', '营收', 'sales', 'amount', 'revenue']) ??
     numberFields[0] ??
     fields[0] ??
     null
@@ -354,16 +361,15 @@ function pickMeasureField(fields, goal) {
 
 function findFieldByKeywords(fields, goal, keywords) {
   const normalizedGoal = String(goal).toLowerCase()
-  const directMatch = fields.find((field) => {
-    const text = `${field.key} ${field.label}`.toLowerCase()
-    return keywords.some((keyword) => text.includes(keyword.toLowerCase()))
-  })
-
-  if (directMatch) {
-    return directMatch
+  const goalKeywords = keywords.filter((keyword) => normalizedGoal.includes(keyword.toLowerCase()))
+  if (goalKeywords.length === 0) {
+    return undefined
   }
 
-  return keywords.some((keyword) => normalizedGoal.includes(keyword.toLowerCase())) ? fields[0] : undefined
+  return fields.find((field) => {
+    const text = `${field.key} ${field.label}`.toLowerCase()
+    return goalKeywords.some((keyword) => text.includes(keyword.toLowerCase()))
+  })
 }
 
 function getGoal(payload) {
@@ -373,6 +379,23 @@ function getGoal(payload) {
 
   const latestUserMessage = [...(payload.messages ?? [])].reverse().find((message) => message.role === 'user')
   return latestUserMessage?.content ?? '分析当前数据'
+}
+
+function getLatestFailedObservation(payload) {
+  const observations = Array.isArray(payload.observations) ? payload.observations : []
+  return [...observations].reverse().find((observation) => observation && observation.ok === false) ?? null
+}
+
+function getReferencedFieldKeys(observation, fields) {
+  const text = `${observation.summary ?? ''} ${observation.error ?? ''}`
+  const fieldKeys = new Set()
+  for (const field of fields) {
+    if (field?.key && text.includes(field.key)) {
+      fieldKeys.add(field.key)
+    }
+  }
+
+  return fieldKeys
 }
 
 function validatePayload(payload) {

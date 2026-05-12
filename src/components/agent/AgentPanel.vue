@@ -67,6 +67,22 @@
               </p>
             </li>
           </ol>
+          <div
+            v-if="failedStep"
+            class="agent-recovery"
+          >
+            <div>
+              <strong>失败原因</strong>
+              <p>{{ failedStep.observation?.error || failedStep.observation?.summary }}</p>
+            </div>
+            <ElButton
+              size="small"
+              :loading="loading"
+              @click="retryLastRun"
+            >
+              重新执行
+            </ElButton>
+          </div>
         </div>
 
         <div
@@ -183,9 +199,11 @@ const {
   lastResponse,
   lastSuggestedConfig,
   lastReport,
+  failedStep,
   currentRun,
   canSend,
   sendMessage,
+  retryLastRun,
   applySuggestedConfig,
   clearConversation,
 } = useAnalysisAgent({

@@ -6,6 +6,8 @@ import { validateAgentConfig } from '../agent/validateAgentConfig'
 import type { AgentAction, AgentChatResponse, AgentMessage, AgentObservation, AgentRun, AgentStep } from '../types/agent'
 import type { DataRow, FieldMeta, PivotConfig, PivotMatrixResult } from '../types/pivot'
 
+const MAX_REPLAN_ATTEMPTS = 1
+
 interface UseAnalysisAgentOptions {
   datasetName: Ref<string>
   rows: Ref<DataRow[]>
@@ -38,6 +40,9 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     return getActionConfig(action)
   })
   const lastReport = computed(() => currentRun.value?.report ?? lastResponse.value?.finalReport ?? lastResponse.value?.report ?? null)
+  const failedStep = computed(() =>
+    currentRun.value?.status === 'failed' ? (currentRun.value.steps.find((step) => step.status === 'failed') ?? null) : null,
+  )
   const canSend = computed(() => options.rows.value.length > 0 && !loading.value)
 
   async function sendMessage(content: string): Promise<void> {
@@ -51,16 +56,32 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
       return
     }
 
+    await runGoal(text, true)
+  }
+
+  async function retryLastRun(): Promise<void> {
+    const goal = currentRun.value?.goal.trim()
+    if (!goal || loading.value) {
+      return
+    }
+
+    await runGoal(goal, false)
+  }
+
+  async function runGoal(text: string, appendUser: boolean): Promise<void> {
     error.value = ''
     observations.value = []
     const now = Date.now()
-    const userMessage: AgentMessage = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: text,
-      createdAt: now,
+    if (appendUser) {
+      const userMessage: AgentMessage = {
+        id: crypto.randomUUID(),
+        role: 'user',
+        content: text,
+        createdAt: now,
+      }
+      messages.value = [...messages.value, userMessage]
     }
-    messages.value = [...messages.value, userMessage]
+
     currentRun.value = {
       id: crypto.randomUUID(),
       goal: text,
@@ -73,12 +94,7 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     loading.value = true
 
     try {
-      const planResponse = await requestAgentChat({
-        messages: messages.value,
-        context: buildContext(),
-        goal: text,
-        phase: 'plan',
-      })
+      const planResponse = await requestPlan(text)
       lastResponse.value = planResponse
       appendAssistantMessage(planResponse.reply)
 
@@ -87,13 +103,9 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
       currentRun.value.status = actions.length > 0 ? 'executing' : 'completed'
       touchRun()
 
-      for (const step of currentRun.value.steps) {
-        await executeStep(step)
-        if (step.status === 'failed') {
-          currentRun.value.status = 'failed'
-          touchRun()
-          return
-        }
+      await executeRunWithRecovery(text)
+      if (!currentRun.value || isFailedRun(currentRun.value)) {
+        return
       }
 
       const finalResponse = await requestAgentChat({
@@ -117,6 +129,64 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
       }
     } finally {
       loading.value = false
+    }
+  }
+
+  async function requestPlan(goal: string): Promise<AgentChatResponse> {
+    return requestAgentChat({
+      messages: messages.value,
+      context: buildContext(),
+      goal,
+      phase: 'plan',
+      observations: observations.value,
+      steps: currentRun.value?.steps ?? [],
+    })
+  }
+
+  async function executeRunWithRecovery(goal: string): Promise<void> {
+    if (!currentRun.value) {
+      return
+    }
+
+    let replanAttempts = 0
+    let stepIndex = 0
+
+    while (currentRun.value && stepIndex < currentRun.value.steps.length) {
+      const step = currentRun.value.steps[stepIndex]
+      await executeStep(step)
+
+      if (step.status !== 'failed') {
+        stepIndex += 1
+        continue
+      }
+
+      if (replanAttempts >= MAX_REPLAN_ATTEMPTS) {
+        error.value = step.observation?.error || step.observation?.summary || 'Agent action failed.'
+        currentRun.value.status = 'failed'
+        touchRun()
+        return
+      }
+
+      replanAttempts += 1
+      currentRun.value.status = 'planning'
+      touchRun()
+
+      const recoveryResponse = await requestPlan(goal)
+      lastResponse.value = recoveryResponse
+      appendAssistantMessage(recoveryResponse.reply)
+
+      const recoveryActions = normalizeActions(recoveryResponse)
+      if (recoveryActions.length === 0) {
+        error.value = step.observation?.summary || 'Agent failed and did not return a recovery action.'
+        currentRun.value.status = 'failed'
+        touchRun()
+        return
+      }
+
+      currentRun.value.steps = [...currentRun.value.steps, ...recoveryActions.map(createStepFromAction)]
+      currentRun.value.status = 'executing'
+      touchRun()
+      stepIndex += 1
     }
   }
 
@@ -202,10 +272,12 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     lastResponse,
     lastSuggestedConfig,
     lastReport,
+    failedStep,
     currentRun,
     observations,
     canSend,
     sendMessage,
+    retryLastRun,
     applySuggestedConfig,
     clearConversation,
   }
@@ -252,4 +324,8 @@ function getActionConfig(action: AgentAction | undefined): PivotConfig | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isFailedRun(run: AgentRun): boolean {
+  return run.status === 'failed'
 }

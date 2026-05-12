@@ -203,6 +203,34 @@
   color: #0f766e;
 }
 
+.agent-recovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  padding: 8px;
+  background: #fef2f2;
+}
+
+.agent-recovery strong {
+  color: #991b1b;
+  font-size: 12px;
+}
+
+.agent-recovery p {
+  margin: 2px 0 0;
+  color: #7f1d1d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.agent-recovery .el-button {
+  flex: 0 0 auto;
+}
+
 .agent-status,
 .agent-error {
   margin: 0;

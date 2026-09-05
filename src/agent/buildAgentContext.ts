@@ -5,6 +5,7 @@ const MAX_SAMPLE_ROWS = 12
 const MAX_SAMPLE_VALUES = 6
 const MAX_TOP_VALUES = 5
 const MAX_PIVOT_ROWS = 8
+export const MAX_SCAN_ROWS = 10_000
 
 export function buildAgentContext(params: {
   datasetName: string
@@ -24,6 +25,9 @@ export function buildAgentContext(params: {
 }
 
 function summarizeField(field: FieldMeta, rows: DataRow[]): AgentFieldSummary {
+  // 字段统计只扫前 MAX_SCAN_ROWS 行：大基准数据集全量扫描会阻塞主线程，
+  // 对 LLM 决策而言采样统计已足够；rowCount 仍取全量。
+  const scanLimit = Math.min(rows.length, MAX_SCAN_ROWS)
   let emptyCount = 0
   let numericCount = 0
   let sum = 0
@@ -31,9 +35,10 @@ function summarizeField(field: FieldMeta, rows: DataRow[]): AgentFieldSummary {
   let max: number | undefined
   const distinctValues = new Set<string>()
   const topValueMap = new Map<string, number>()
+  const trackTopValues = field.type !== 'number'
 
-  for (const row of rows) {
-    const value = row[field.key]
+  for (let index = 0; index < scanLimit; index += 1) {
+    const value = rows[index][field.key]
     if (value === null || value === undefined || value === '') {
       emptyCount += 1
       continue
@@ -41,7 +46,10 @@ function summarizeField(field: FieldMeta, rows: DataRow[]): AgentFieldSummary {
 
     const normalizedValue = normalizeValueForContext(value)
     distinctValues.add(normalizedValue)
-    topValueMap.set(normalizedValue, (topValueMap.get(normalizedValue) ?? 0) + 1)
+
+    if (trackTopValues) {
+      topValueMap.set(normalizedValue, (topValueMap.get(normalizedValue) ?? 0) + 1)
+    }
 
     if (typeof value === 'number' && Number.isFinite(value)) {
       numericCount += 1

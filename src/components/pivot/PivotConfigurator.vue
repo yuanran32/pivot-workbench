@@ -218,7 +218,7 @@
 
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Close } from '@element-plus/icons-vue'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import ConfigBucket from './internal/ConfigBucket.vue'
 import type {
   Aggregator,
@@ -255,6 +255,15 @@ const emit = defineEmits<{
 const valueDragOver = ref(false)
 const filtersOpen = ref(false)
 const sortOpen = ref(false)
+
+watch(
+  () => props.config.filters.length,
+  (length) => {
+    if (length > 0) {
+      filtersOpen.value = true
+    }
+  },
+)
 
 const aggregatorOptions: Array<{ label: string; value: Aggregator }> = [
   { label: '求和', value: 'sum' },

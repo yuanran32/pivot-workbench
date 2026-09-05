@@ -21,7 +21,6 @@
 
     <article
       v-for="template in templates"
-      v-else
       :key="template.id"
       class="page-card template-card"
     >

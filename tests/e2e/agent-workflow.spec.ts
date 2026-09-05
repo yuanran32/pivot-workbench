@@ -134,7 +134,11 @@ test('agent replans after a bad field without changing the current pivot config'
 async function loadSampleData(page: Page): Promise<void> {
   await page.goto('/#/workspace')
   const quickDemoButton = page.locator('.workspace-actions .el-button').first()
-  if ((await quickDemoButton.isVisible()) && (await quickDemoButton.isEnabled())) {
+  const hasQuickDemo = await quickDemoButton
+    .waitFor({ state: 'visible', timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false)
+  if (hasQuickDemo) {
     await quickDemoButton.click()
   }
   await expect(page.locator('.workspace-dataset-status')).toContainText('240')

@@ -42,6 +42,8 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
+import { ElMessage } from 'element-plus/es/components/message/index.mjs'
+import 'element-plus/es/components/message/style/css.mjs'
 import type { DataRow, FieldMeta, PerformanceMetrics, PivotMatrixResult, PivotResultTab } from '../../types/pivot'
 import DataPreview from './DataPreview.vue'
 import PivotResultTable from './PivotResultTable.vue'
@@ -75,12 +77,25 @@ const activeTabModel = computed({
   set: (tab: PivotResultTab) => emit('update:activeTab', tab),
 })
 
-const PivotChart = defineAsyncComponent(() => import('./PivotChart.vue'))
+const chartComponentPromise = import('./PivotChart.vue')
+const PivotChart = defineAsyncComponent(() => chartComponentPromise)
 const PerformancePanel = defineAsyncComponent(() => import('./PerformancePanel.vue'))
 
 async function exportChartPng(): Promise<void> {
+  if (!props.result || props.result.rows.length === 0) {
+    ElMessage.warning('当前没有可导出的透视结果')
+    return
+  }
+
+  await chartComponentPromise
   await nextTick()
-  await chartRef.value?.exportPng()
+
+  if (!chartRef.value) {
+    ElMessage.warning('图表尚未加载完成，请稍后重试')
+    return
+  }
+
+  await chartRef.value.exportPng()
 }
 
 defineExpose({

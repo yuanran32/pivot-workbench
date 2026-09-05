@@ -98,12 +98,17 @@ describe('usePivotWorker', () => {
     const workerState = usePivotWorker()
     workerState.initDataset('dataset-1', [])
     workerState.compute(pivotConfig)
-    workerState.compute(pivotConfig)
+    workerState.compute({ ...pivotConfig, sort: { target: 'total', direction: 'desc' } })
 
     const worker = MockWorker.instances[0]
     expect(worker.messages.slice(1)).toEqual([
       { type: 'compute', datasetId: 'dataset-1', requestId: 'request-1', config: pivotConfig },
-      { type: 'compute', datasetId: 'dataset-1', requestId: 'request-2', config: pivotConfig },
+      {
+        type: 'compute',
+        datasetId: 'dataset-1',
+        requestId: 'request-2',
+        config: { ...pivotConfig, sort: { target: 'total', direction: 'desc' } },
+      },
     ])
 
     worker.emit({ type: 'result', datasetId: 'dataset-1', requestId: 'request-1', result: createResult(1) })
@@ -113,6 +118,31 @@ describe('usePivotWorker', () => {
     worker.emit({ type: 'result', datasetId: 'dataset-1', requestId: 'request-2', result: createResult(2) })
     expect(workerState.result.value?.totalRows).toBe(2)
     expect(workerState.loading.value).toBe(false)
+  })
+
+  it('skips duplicate compute requests for the same dataset and config', () => {
+    const workerState = usePivotWorker()
+    workerState.initDataset('dataset-1', [])
+    workerState.compute(pivotConfig)
+    workerState.compute({ ...pivotConfig })
+
+    expect(MockWorker.instances[0].messages.filter((message) => (message as { type: string }).type === 'compute')).toHaveLength(1)
+
+    workerState.compute({ ...pivotConfig, sort: { target: 'total', direction: 'desc' } })
+    expect(MockWorker.instances[0].messages.filter((message) => (message as { type: string }).type === 'compute')).toHaveLength(2)
+  })
+
+  it('allows recomputing the same config after a failed request', () => {
+    const workerState = usePivotWorker()
+    workerState.initDataset('dataset-1', [])
+    workerState.compute(pivotConfig)
+
+    const worker = MockWorker.instances[0]
+    worker.emit({ type: 'error', datasetId: 'dataset-1', requestId: 'request-1', message: 'boom' })
+    expect(workerState.error.value).toBe('boom')
+
+    workerState.compute(pivotConfig)
+    expect(worker.messages.filter((message) => (message as { type: string }).type === 'compute')).toHaveLength(2)
   })
 
   it('accepts reactive configs when posting compute requests', () => {
@@ -152,7 +182,7 @@ describe('usePivotWorker', () => {
     const workerState = usePivotWorker()
     workerState.initDataset('dataset-1', [])
     workerState.compute(pivotConfig)
-    workerState.compute(pivotConfig)
+    workerState.compute({ ...pivotConfig, sort: { target: 'total', direction: 'desc' } })
 
     const worker = MockWorker.instances[0]
     worker.emit({ type: 'error', datasetId: 'dataset-1', requestId: 'request-1', message: 'stale failure' })

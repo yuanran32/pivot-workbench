@@ -84,7 +84,7 @@ export function computePivot(data: DataRow[], config: PivotConfig): PivotMatrixR
   }
 
   const orderedColumnEntries = Array.from(columnKeys.entries()).sort(([left], [right]) =>
-    left.localeCompare(right, 'zh-CN'),
+    compareGroupKeys(left, right),
   )
 
   if (orderedColumnEntries.length === 0) {
@@ -176,21 +176,25 @@ function addValue(bucket: AggregateBucket, value: CellValue | undefined): void {
   bucket.max = bucket.max === null ? value : Math.max(bucket.max, value)
 }
 
-function finalizeBucket(bucket: AggregateBucket, aggregator: Aggregator): number {
+function finalizeBucket(bucket: AggregateBucket, aggregator: Aggregator): number | null {
   if (aggregator === 'count') {
     return bucket.count
   }
 
+  if (bucket.numericCount === 0) {
+    return null
+  }
+
   if (aggregator === 'avg') {
-    return bucket.numericCount === 0 ? 0 : bucket.sum / bucket.numericCount
+    return bucket.sum / bucket.numericCount
   }
 
   if (aggregator === 'min') {
-    return bucket.min ?? 0
+    return bucket.min ?? null
   }
 
   if (aggregator === 'max') {
-    return bucket.max ?? 0
+    return bucket.max ?? null
   }
 
   return bucket.sum
@@ -216,8 +220,12 @@ function sortRows(
       return compareCell(left.totalValues[0], right.totalValues[0]) * direction
     }
 
-    return left.key.localeCompare(right.key, 'zh-CN') * direction
+    return compareGroupKeys(left.key, right.key) * direction
   })
+}
+
+function compareGroupKeys(left: string, right: string): number {
+  return left.localeCompare(right, 'zh-CN', { numeric: true })
 }
 
 function compareCell(left: number | string | null, right: number | string | null): number {
@@ -233,7 +241,7 @@ function applyFilters(row: DataRow, filters: FilterConfig[]): boolean {
     const current = row[filter.field]
 
     if (filter.operator === 'notEmpty') {
-      return current !== null && current !== ''
+      return current != null && current !== ''
     }
 
     if (filter.operator === 'equals') {
@@ -245,18 +253,35 @@ function applyFilters(row: DataRow, filters: FilterConfig[]): boolean {
     }
 
     if (filter.operator === 'between') {
+      const lower = toFilterNumber(filter.value)
+      const upper = toFilterNumber(filter.valueTo)
+      if (lower === null || upper === null) {
+        return true
+      }
+
       const numeric = Number(current)
-      return numeric >= Number(filter.value) && numeric <= Number(filter.valueTo)
+      return numeric >= lower && numeric <= upper
     }
 
     if (filter.operator === 'gt') {
-      return Number(current) > Number(filter.value)
+      const bound = toFilterNumber(filter.value)
+      return bound === null ? true : Number(current) > bound
     }
 
     if (filter.operator === 'lt') {
-      return Number(current) < Number(filter.value)
+      const bound = toFilterNumber(filter.value)
+      return bound === null ? true : Number(current) < bound
     }
 
     return true
   })
+}
+
+function toFilterNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') {
+    return null
+  }
+
+  const numeric = Number(value)
+  return Number.isNaN(numeric) ? null : numeric
 }

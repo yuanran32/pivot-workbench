@@ -29,6 +29,28 @@ export function normalizeConfig(config: Partial<PivotConfig>): PivotConfig {
   }
 }
 
+export function normalizeConfigForFields(
+  config: Partial<PivotConfig>,
+  fields: FieldMeta[],
+): { config: PivotConfig; skippedCount: number } {
+  const knownFields = new Set(fields.map((field) => field.key))
+  const source = normalizeConfig(config)
+  const rows = source.rows.filter((field) => knownFields.has(field))
+  const columns = source.columns.filter((field) => knownFields.has(field))
+  const values = source.values.filter((value) => knownFields.has(value.field))
+  const filters = source.filters.filter((filter) => knownFields.has(filter.field))
+  const skippedCount =
+    source.rows.length - rows.length +
+    source.columns.length - columns.length +
+    source.values.length - values.length +
+    source.filters.length - filters.length
+
+  return {
+    config: { ...source, rows, columns, values, filters },
+    skippedCount,
+  }
+}
+
 export function createBenchmarkConfig(): PivotConfig {
   return {
     rows: ['region', 'customerId'],

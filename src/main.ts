@@ -6,6 +6,7 @@ import { ElInput } from 'element-plus/es/components/input/index.mjs'
 import { ElInputNumber } from 'element-plus/es/components/input-number/index.mjs'
 import { ElOption, ElSelect } from 'element-plus/es/components/select/index.mjs'
 import { ElSegmented } from 'element-plus/es/components/segmented/index.mjs'
+import { ElMessage } from 'element-plus/es/components/message/index.mjs'
 import { provideGlobalConfig } from 'element-plus/es/components/config-provider/index.mjs'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import App from './App.vue'
@@ -15,6 +16,7 @@ import 'element-plus/es/components/dropdown/style/css.mjs'
 import 'element-plus/es/components/icon/style/css.mjs'
 import 'element-plus/es/components/input/style/css.mjs'
 import 'element-plus/es/components/input-number/style/css.mjs'
+import 'element-plus/es/components/message/style/css.mjs'
 import 'element-plus/es/components/select/style/css.mjs'
 import 'element-plus/es/components/segmented/style/css.mjs'
 import './styles.css'
@@ -28,6 +30,7 @@ const elementPlusComponents = [
   ElIcon,
   ElInput,
   ElInputNumber,
+  ElMessage,
   ElOption,
   ElSegmented,
   ElSelect,

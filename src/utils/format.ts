@@ -1,14 +1,16 @@
 import type { CellValue } from '../types/pivot'
 
+const numberFormat = new Intl.NumberFormat('zh-CN', {
+  maximumFractionDigits: 2,
+})
+
 export function formatCell(value: CellValue | undefined): string {
   if (value === null || value === undefined || value === '') {
     return '-'
   }
 
   if (typeof value === 'number') {
-    return new Intl.NumberFormat('zh-CN', {
-      maximumFractionDigits: 2,
-    }).format(value)
+    return numberFormat.format(value)
   }
 
   if (typeof value === 'boolean') {

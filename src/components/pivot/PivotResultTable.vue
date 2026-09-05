@@ -217,8 +217,24 @@ const numericValues = computed(() => {
     ...props.result.grandTotalValues,
   ].filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
 })
-const maxValue = computed(() => Math.max(...numericValues.value, 0))
-const minValue = computed(() => Math.min(...numericValues.value, 0))
+const maxValue = computed(() => {
+  let max = 0
+  for (const value of numericValues.value) {
+    if (value > max) {
+      max = value
+    }
+  }
+  return max
+})
+const minValue = computed(() => {
+  let min = 0
+  for (const value of numericValues.value) {
+    if (value < min) {
+      min = value
+    }
+  }
+  return min
+})
 const topCutoff = computed(() => {
   const sorted = [...numericValues.value].sort((left, right) => right - left)
   return sorted[Math.max(0, topN.value - 1)] ?? Number.POSITIVE_INFINITY

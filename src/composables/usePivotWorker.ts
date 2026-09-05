@@ -8,6 +8,7 @@ export function usePivotWorker() {
   const ready = ref(false)
   let currentDatasetId = ''
   let latestRequestId = ''
+  let lastComputeKey = ''
   let worker: Worker | null = null
 
   function ensureWorker(): Worker {
@@ -29,6 +30,7 @@ export function usePivotWorker() {
           if (isActiveResponse(message.datasetId, message.requestId)) {
             loading.value = false
             error.value = message.message
+            lastComputeKey = ''
           }
           return
         }
@@ -49,6 +51,7 @@ export function usePivotWorker() {
   function initDataset(datasetId: string, data: DataRow[]): void {
     currentDatasetId = datasetId
     latestRequestId = ''
+    lastComputeKey = ''
     result.value = null
     ready.value = false
     loading.value = false
@@ -60,6 +63,12 @@ export function usePivotWorker() {
     if (!currentDatasetId) {
       return
     }
+
+    const computeKey = `${currentDatasetId}\u0000${JSON.stringify(config)}`
+    if (computeKey === lastComputeKey) {
+      return
+    }
+    lastComputeKey = computeKey
 
     const requestId = crypto.randomUUID()
     latestRequestId = requestId
@@ -78,6 +87,7 @@ export function usePivotWorker() {
     worker = null
     currentDatasetId = ''
     latestRequestId = ''
+    lastComputeKey = ''
   }
 
   function isActiveResponse(datasetId: string | undefined, requestId: string | undefined): boolean {

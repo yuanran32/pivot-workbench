@@ -1,4 +1,6 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus/es/components/message/index.mjs'
+import 'element-plus/es/components/message/style/css.mjs'
 import {
   clearAllCache,
   loadLatestConfig,
@@ -12,7 +14,7 @@ import { exportPivotCsv, exportPivotXlsx, exportRawCsv, exportRawXlsx } from '..
 import { createSampleCsv } from '../utils/sampleData'
 import { parseSpreadsheetFile, type ParsedSpreadsheet } from '../utils/spreadsheet'
 import { useBenchmarkMetrics } from './useBenchmarkMetrics'
-import { createBenchmarkConfig, normalizeConfig, usePivotConfig } from './usePivotConfig'
+import { createBenchmarkConfig, normalizeConfigForFields, usePivotConfig } from './usePivotConfig'
 import { usePivotDataset } from './usePivotDataset'
 import { usePivotTemplates } from './usePivotTemplates'
 import { usePivotWorker } from './usePivotWorker'
@@ -81,8 +83,8 @@ export function usePivotWorkspace() {
 
       restoreDataset(cachedDataset)
       setConfig((await loadLatestConfig(cachedDataset.id)) ?? createDefaultConfig())
+      clearMetrics()
       initDataset(cachedDataset.id, cachedDataset.rows)
-      queueCompute()
     } catch {
       workerError.value = '本地缓存恢复失败，可以重新导入 CSV。'
     }
@@ -151,8 +153,8 @@ export function usePivotWorkspace() {
   async function applyParsedDataset(name: string, parsed: ParsedSpreadsheet): Promise<void> {
     setParsedDataset(name, parsed)
     resetDefault()
+    clearMetrics()
     initDataset(datasetId.value, parsed.rows)
-    queueCompute()
 
     await saveLatestDataset({
       id: datasetId.value,
@@ -169,7 +171,6 @@ export function usePivotWorkspace() {
     setParsedDataset(name, parsed)
     setConfig(createBenchmarkConfig())
     initDataset(datasetId.value, parsed.rows)
-    queueCompute()
     activeResultTab.value = 'performance'
     startMetrics(parsed.rows.length, parsed.headers.length, generationMs, performance.now() - importStartedAt)
   }
@@ -231,7 +232,17 @@ export function usePivotWorkspace() {
       return
     }
 
-    setConfig(normalizeConfig(config))
+    if (fields.value.length === 0) {
+      ElMessage.warning('请先导入数据，再应用模板')
+      return
+    }
+
+    const { config: normalized, skippedCount } = normalizeConfigForFields(config, fields.value)
+    setConfig(normalized)
+
+    if (skippedCount > 0) {
+      ElMessage.warning(`模板已应用；${skippedCount} 个字段在当前数据集中不存在，已跳过。`)
+    }
   }
 
   async function handleDeleteTemplate(): Promise<void> {

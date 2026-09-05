@@ -214,7 +214,6 @@ const emit = defineEmits<{
   deleteTemplateById: [id: string]
   renameTemplate: [id: string, name: string]
   clearCache: []
-  quickDemo: []
 }>()
 
 const csvInputRef = ref<HTMLInputElement | null>(null)

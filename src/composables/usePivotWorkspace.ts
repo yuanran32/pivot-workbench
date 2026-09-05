@@ -14,7 +14,7 @@ import { exportPivotCsv, exportPivotXlsx, exportRawCsv, exportRawXlsx } from '..
 import { createSampleCsv } from '../utils/sampleData'
 import { parseSpreadsheetFile, type ParsedSpreadsheet } from '../utils/spreadsheet'
 import { useBenchmarkMetrics } from './useBenchmarkMetrics'
-import { createBenchmarkConfig, normalizeConfigForFields, usePivotConfig } from './usePivotConfig'
+import { createBenchmarkConfig, normalizeConfig, normalizeConfigForFields, usePivotConfig } from './usePivotConfig'
 import { usePivotDataset } from './usePivotDataset'
 import { usePivotTemplates } from './usePivotTemplates'
 import { usePivotWorker } from './usePivotWorker'

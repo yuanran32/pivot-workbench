@@ -1,19 +1,41 @@
 import type { CellValue, DataRow, FieldMeta, FieldType } from '../types/pivot'
 
+const SAMPLE_LIMIT = 50
+
 export function inferFields(rows: DataRow[], headers: string[]): FieldMeta[] {
-  return headers.map((header) => {
-    const sampleValues = rows
-      .map((row) => row[header])
-      .filter((value): value is Exclude<CellValue, null> => value !== null)
-      .slice(0, 50)
-    const type = inferType(sampleValues)
+  const sampleValues = headers.map(() => [] as Exclude<CellValue, null>[])
+  let pendingColumns = headers.length
+
+  for (const row of rows) {
+    for (let index = 0; index < headers.length; index += 1) {
+      const samples = sampleValues[index]
+      if (samples.length >= SAMPLE_LIMIT) {
+        continue
+      }
+
+      const value = row[headers[index]]
+      if (value !== null && value !== undefined) {
+        samples.push(value)
+        if (samples.length === SAMPLE_LIMIT) {
+          pendingColumns -= 1
+        }
+      }
+    }
+
+    if (pendingColumns === 0) {
+      break
+    }
+  }
+
+  return headers.map((header, index) => {
+    const type = inferType(sampleValues[index])
 
     return {
       key: header,
       label: header,
       type,
       role: type === 'number' ? 'measure' : 'dimension',
-      sampleValues,
+      sampleValues: sampleValues[index],
     }
   })
 }

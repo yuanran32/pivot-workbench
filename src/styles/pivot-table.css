@@ -123,14 +123,22 @@ tbody th {
 }
 
 thead th.sticky-left,
-tbody th:first-child {
+tbody th.sticky-left {
   position: sticky;
-  left: 0;
   z-index: 3;
 }
 
 thead th.sticky-left {
   z-index: 4;
+}
+
+.row-header {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.grand-total-row th.sticky-left {
+  left: 0;
 }
 
 .numeric-cell {

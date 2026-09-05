@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus/es/components/message/index.mjs'
 import 'element-plus/es/components/message/style/css.mjs'
 import {
@@ -72,6 +72,7 @@ export function usePivotWorkspace() {
   } = useBenchmarkMetrics()
   const { result: pivotResult, loading, error: workerError, initDataset, compute, dispose } = usePivotWorker()
   let saveTimer: ReturnType<typeof setTimeout> | undefined
+  let computeTimer: ReturnType<typeof setTimeout> | undefined
 
   onMounted(async () => {
     try {
@@ -81,6 +82,7 @@ export function usePivotWorkspace() {
         return
       }
 
+      cancelPendingCompute()
       restoreDataset(cachedDataset)
       setConfig((await loadLatestConfig(cachedDataset.id)) ?? createDefaultConfig())
       clearMetrics()
@@ -95,6 +97,7 @@ export function usePivotWorkspace() {
       clearTimeout(saveTimer)
     }
 
+    cancelPendingCompute()
     dispose()
   })
 
@@ -151,6 +154,7 @@ export function usePivotWorkspace() {
   }
 
   async function applyParsedDataset(name: string, parsed: ParsedSpreadsheet): Promise<void> {
+    cancelPendingCompute()
     setParsedDataset(name, parsed)
     resetDefault()
     clearMetrics()
@@ -167,6 +171,7 @@ export function usePivotWorkspace() {
   }
 
   async function applyBenchmarkDataset(name: string, parsed: ParsedSpreadsheet, generationMs: number): Promise<void> {
+    cancelPendingCompute()
     const importStartedAt = performance.now()
     setParsedDataset(name, parsed)
     setConfig(createBenchmarkConfig())
@@ -185,7 +190,21 @@ export function usePivotWorkspace() {
       return
     }
 
-    nextTick(() => compute(pivotConfig.value))
+    if (computeTimer) {
+      clearTimeout(computeTimer)
+    }
+
+    computeTimer = setTimeout(() => {
+      computeTimer = undefined
+      compute(pivotConfig.value)
+    }, 200)
+  }
+
+  function cancelPendingCompute(): void {
+    if (computeTimer) {
+      clearTimeout(computeTimer)
+      computeTimer = undefined
+    }
   }
 
   function queueSaveConfig(): void {

@@ -72,6 +72,7 @@ const chartTypeOptions: Array<{ label: string; value: ChartType }> = [
   { label: '饼图', value: 'pie' },
 ]
 let chart: ECharts | null = null
+let resizeObserver: ResizeObserver | null = null
 
 use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
@@ -88,6 +89,8 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
   chart?.dispose()
 })
 
@@ -101,8 +104,20 @@ async function renderChart(): Promise<void> {
   }
 
   chart ??= init(chartEl.value)
+  ensureResizeObserver()
   chart.setOption(buildOption(props.result), true)
   chart.resize()
+}
+
+function ensureResizeObserver(): void {
+  if (resizeObserver || !chartEl.value || typeof ResizeObserver === 'undefined') {
+    return
+  }
+
+  resizeObserver = new ResizeObserver(() => {
+    chart?.resize()
+  })
+  resizeObserver.observe(chartEl.value)
 }
 
 async function exportPng(): Promise<void> {

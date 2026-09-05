@@ -70,9 +70,10 @@
         <thead>
           <tr>
             <th
-              v-for="header in result.rowHeaders"
-              :key="header"
-              class="sticky-left"
+              v-for="(header, index) in result.rowHeaders"
+              :key="`row-header-${index}`"
+              class="sticky-left row-header"
+              :style="rowHeaderStyle(index)"
             >
               {{ header }}
             </th>
@@ -102,6 +103,8 @@
             <th
               v-for="(header, index) in paddedHeaders(row.headerValues)"
               :key="`${row.key}-${index}`"
+              class="sticky-left row-header"
+              :style="rowHeaderStyle(index)"
             >
               {{ header }}
             </th>
@@ -127,7 +130,11 @@
             <td :colspan="tableColumnCount" />
           </tr>
           <tr class="grand-total-row">
-            <th :colspan="result.rowHeaders.length">
+            <th
+              class="sticky-left row-header"
+              :style="rowHeaderStyle(0)"
+              :colspan="result.rowHeaders.length"
+            >
               总计
             </th>
             <td
@@ -161,6 +168,7 @@ import type { PivotMatrixResult } from '../../types/pivot'
 import { formatCell } from '../../utils/format'
 
 const ROW_HEIGHT = 32
+const ROW_HEADER_WIDTH = 132
 const BUFFER = 10
 type FormatMode = 'none' | 'heatmap' | 'top' | 'threshold'
 
@@ -257,6 +265,15 @@ function onScroll(event: Event): void {
 function paddedHeaders(values: string[]): string[] {
   const size = props.result?.rowHeaders.length ?? values.length
   return Array.from({ length: size }, (_, index) => values[index] ?? '')
+}
+
+function rowHeaderStyle(index: number): Record<string, string> {
+  return {
+    left: `${index * ROW_HEADER_WIDTH}px`,
+    width: `${ROW_HEADER_WIDTH}px`,
+    minWidth: `${ROW_HEADER_WIDTH}px`,
+    maxWidth: `${ROW_HEADER_WIDTH}px`,
+  }
 }
 
 function cellClass(value: number | string | null): Record<string, boolean> {

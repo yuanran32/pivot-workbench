@@ -4,6 +4,7 @@ import type { DataRow, FieldMeta, PivotConfig } from '../types/pivot'
 const DATASET_CACHE_KEY = 'frontend-pivot-analysis-workbench:latest-dataset'
 const CONFIG_CACHE_KEY = 'frontend-pivot-analysis-workbench:latest-config'
 const TEMPLATES_CACHE_KEY = 'frontend-pivot-analysis-workbench:templates'
+const MAX_LOCAL_DATASET_ROWS = 20_000
 
 export interface CachedDataset {
   id: string
@@ -49,25 +50,69 @@ class PivotDb extends Dexie {
 
 export const pivotDb = new PivotDb()
 
-export async function saveLatestDataset(dataset: CachedDataset): Promise<void> {
-  const plainDataset = clonePlain(dataset)
-  saveLocal(DATASET_CACHE_KEY, plainDataset)
+let indexedDbState: Promise<boolean> | null = null
 
-  try {
-    await pivotDb.datasets.put(plainDataset)
-  } catch {
-    // localStorage fallback above keeps refresh recovery available for small datasets.
+function ensureIndexedDb(): Promise<boolean> {
+  indexedDbState ??= pivotDb
+    .open()
+    .then(async () => {
+      try {
+        await migrateLocalStorage()
+      } catch {
+        // Migration failure must not disable IndexedDB; legacy keys stay for a retry.
+      }
+      return true
+    })
+    .catch(() => false)
+
+  return indexedDbState
+}
+
+async function migrateLocalStorage(): Promise<void> {
+  const legacyDataset = loadLocal<CachedDataset>(DATASET_CACHE_KEY)
+  if (legacyDataset) {
+    await pivotDb.datasets.put(legacyDataset)
+    localStorage.removeItem(DATASET_CACHE_KEY)
+  }
+
+  const legacyConfig = loadLocal<CachedConfig>(CONFIG_CACHE_KEY)
+  if (legacyConfig) {
+    await pivotDb.configs.put(legacyConfig)
+    localStorage.removeItem(CONFIG_CACHE_KEY)
+  }
+
+  const legacyTemplates = loadLocal<PivotTemplate[]>(TEMPLATES_CACHE_KEY)
+  if (legacyTemplates && legacyTemplates.length > 0) {
+    await pivotDb.templates.bulkPut(legacyTemplates)
+    localStorage.removeItem(TEMPLATES_CACHE_KEY)
   }
 }
 
-export async function loadLatestDataset(): Promise<CachedDataset | undefined> {
-  try {
-    const indexedDbDataset = await pivotDb.datasets.orderBy('importedAt').last()
-    if (indexedDbDataset) {
-      return indexedDbDataset
+export async function saveLatestDataset(dataset: CachedDataset): Promise<void> {
+  const plainDataset = clonePlain(dataset)
+
+  if (await ensureIndexedDb()) {
+    try {
+      await pivotDb.transaction('rw', pivotDb.datasets, async () => {
+        await pivotDb.datasets.put(plainDataset)
+        await pivotDb.datasets.where('id').notEqual(plainDataset.id).delete()
+      })
+      return
+    } catch {
+      // IndexedDB write failed (quota etc.); fall back to localStorage below.
     }
-  } catch {
-    // Fall through to localStorage.
+  }
+
+  saveLocal(DATASET_CACHE_KEY, plainDataset, plainDataset.rows.length <= MAX_LOCAL_DATASET_ROWS)
+}
+
+export async function loadLatestDataset(): Promise<CachedDataset | undefined> {
+  if (await ensureIndexedDb()) {
+    try {
+      return await pivotDb.datasets.orderBy('importedAt').last()
+    } catch {
+      return undefined
+    }
   }
 
   return loadLocal<CachedDataset>(DATASET_CACHE_KEY)
@@ -81,25 +126,31 @@ export async function saveLatestConfig(datasetId: string, config: PivotConfig): 
     updatedAt: Date.now(),
   })
 
-  saveLocal(CONFIG_CACHE_KEY, plainConfig)
-
-  try {
-    await pivotDb.configs.put(plainConfig)
-  } catch {
-    // localStorage fallback above keeps refresh recovery available for small configs.
+  if (await ensureIndexedDb()) {
+    try {
+      await pivotDb.configs.put(plainConfig)
+      return
+    } catch {
+      // Fall back to localStorage below.
+    }
   }
+
+  saveLocal(CONFIG_CACHE_KEY, plainConfig)
 }
 
 export async function loadLatestConfig(datasetId: string): Promise<PivotConfig | undefined> {
   let cached: CachedConfig | undefined
 
-  try {
-    cached = await pivotDb.configs.get('latest')
-  } catch {
-    cached = undefined
+  if (await ensureIndexedDb()) {
+    try {
+      cached = await pivotDb.configs.get('latest')
+    } catch {
+      cached = undefined
+    }
+  } else {
+    cached = loadLocal<CachedConfig>(CONFIG_CACHE_KEY)
   }
 
-  cached ??= loadLocal<CachedConfig>(CONFIG_CACHE_KEY)
   return cached?.datasetId === datasetId ? cached.config : undefined
 }
 
@@ -114,47 +165,68 @@ export async function saveTemplate(name: string, config: PivotConfig): Promise<P
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   })
-  const nextTemplates = [template, ...templates.filter((item) => item.id !== template.id)]
 
-  saveLocal(TEMPLATES_CACHE_KEY, nextTemplates)
-
-  try {
-    await pivotDb.templates.put(template)
-  } catch {
-    // localStorage fallback above keeps templates available if IndexedDB is blocked.
+  if (await ensureIndexedDb()) {
+    try {
+      await pivotDb.templates.put(template)
+      return template
+    } catch {
+      // Fall back to localStorage below.
+    }
   }
 
+  saveLocal(TEMPLATES_CACHE_KEY, [template, ...templates.filter((item) => item.id !== template.id)])
   return template
 }
 
 export async function loadTemplates(): Promise<PivotTemplate[]> {
-  try {
-    const templates = await pivotDb.templates.orderBy('updatedAt').reverse().toArray()
-    if (templates.length > 0) {
-      return templates
+  if (await ensureIndexedDb()) {
+    try {
+      return await pivotDb.templates.orderBy('updatedAt').reverse().toArray()
+    } catch {
+      return []
     }
-  } catch {
-    // Fall through to localStorage.
   }
 
   return loadLocal<PivotTemplate[]>(TEMPLATES_CACHE_KEY) ?? []
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
+  if (await ensureIndexedDb()) {
+    try {
+      await pivotDb.templates.delete(id)
+    } catch {
+      // The UI list is already updated; a failed delete resurfaces after reload.
+    }
+    return
+  }
+
   const templates = (await loadTemplates()).filter((template) => template.id !== id)
   saveLocal(TEMPLATES_CACHE_KEY, templates)
-
-  try {
-    await pivotDb.templates.delete(id)
-  } catch {
-    // localStorage fallback already updated.
-  }
 }
 
 export async function renameTemplate(id: string, name: string): Promise<PivotTemplate | undefined> {
-  const templates = await loadTemplates()
-  const current = templates.find((template) => template.id === id)
+  if (await ensureIndexedDb()) {
+    try {
+      const current = await pivotDb.templates.get(id)
+      if (!current) {
+        return undefined
+      }
 
+      const updated: PivotTemplate = clonePlain({
+        ...current,
+        name,
+        updatedAt: Date.now(),
+      })
+      await pivotDb.templates.put(updated)
+      return updated
+    } catch {
+      return undefined
+    }
+  }
+
+  const templates = loadLocal<PivotTemplate[]>(TEMPLATES_CACHE_KEY) ?? []
+  const current = templates.find((template) => template.id === id)
   if (!current) {
     return undefined
   }
@@ -164,15 +236,7 @@ export async function renameTemplate(id: string, name: string): Promise<PivotTem
     name,
     updatedAt: Date.now(),
   })
-  const nextTemplates = [updated, ...templates.filter((template) => template.id !== id)]
-  saveLocal(TEMPLATES_CACHE_KEY, nextTemplates)
-
-  try {
-    await pivotDb.templates.put(updated)
-  } catch {
-    // localStorage fallback already updated.
-  }
-
+  saveLocal(TEMPLATES_CACHE_KEY, templates.map((template) => (template.id === id ? updated : template)))
   return updated
 }
 
@@ -187,21 +251,28 @@ export async function clearAllCache(): Promise<void> {
   } catch {
     // Cache clearing should not block the UI if IndexedDB is unavailable.
   }
+
+  indexedDbState = null
 }
 
 function clonePlain<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-function saveLocal<T>(key: string, value: T): void {
+function saveLocal<T>(key: string, value: T, allowWrite = true): void {
   if (typeof localStorage === 'undefined') {
+    return
+  }
+
+  if (!allowWrite) {
+    console.warn('[pivotDb] 数据集超过本地缓存上限，已跳过 localStorage 备份。')
     return
   }
 
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
-    // Large datasets can exceed localStorage quota; IndexedDB remains the primary cache.
+    // Quota errors are expected for large payloads; IndexedDB remains primary when healthy.
   }
 }
 

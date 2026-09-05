@@ -13,6 +13,7 @@ export interface AgentToolRuntime {
   fields: Ref<FieldMeta[]>
   pivotConfig: Ref<PivotConfig>
   pivotResult: Ref<PivotMatrixResult | null>
+  isResultFor: (config: PivotConfig) => boolean
   applyConfig: (config: PivotConfig) => void
 }
 
@@ -98,9 +99,22 @@ async function runPivot(action: AgentAction, runtime: AgentToolRuntime): Promise
     return failedObservation(action, validation.errors.join('; ') || 'Pivot config validation failed.')
   }
 
-  const previousResult = runtime.pivotResult.value
+  if (runtime.isResultFor(validation.config) && runtime.pivotResult.value) {
+    const summary = summarizePivotResult(runtime.pivotResult.value)
+    return {
+      actionId: action.id,
+      ok: true,
+      summary: buildPivotSummaryText(summary, validation.warnings),
+      data: {
+        config: validation.config,
+        warnings: validation.warnings,
+        pivotSummary: summary,
+      },
+    }
+  }
+
   runtime.applyConfig(validation.config)
-  const result = await waitForPivotResult(runtime.pivotResult, previousResult)
+  const result = await waitForPivotResult(runtime, validation.config)
   const summary = summarizePivotResult(result)
 
   return {
@@ -150,32 +164,42 @@ function getMaxRowsArgument(action: AgentAction): number | undefined {
 }
 
 function waitForPivotResult(
-  pivotResult: Ref<PivotMatrixResult | null>,
-  previousResult: PivotMatrixResult | null,
+  runtime: AgentToolRuntime,
+  config: PivotConfig,
 ): Promise<PivotMatrixResult> {
-  if (pivotResult.value && pivotResult.value !== previousResult) {
-    return Promise.resolve(pivotResult.value)
+  const existing = runtime.pivotResult.value
+  if (existing && runtime.isResultFor(config)) {
+    return Promise.resolve(existing)
   }
 
   return new Promise((resolve, reject) => {
+    let settled = false
     const timeout = setTimeout(() => {
-      stop()
+      if (settled) {
+        return
+      }
+
+      cleanup()
       reject(new Error('Timed out waiting for pivot calculation.'))
     }, TOOL_TIMEOUT_MS)
-
-    const stop = watch(
-      pivotResult,
-      (result) => {
-        if (!result || result === previousResult) {
+    const stopWatch = watch(
+      () => [runtime.pivotResult.value, runtime.isResultFor(config)] as const,
+      ([result, matches]) => {
+        if (settled || !result || !matches) {
           return
         }
 
-        clearTimeout(timeout)
-        stop()
+        cleanup()
         resolve(result)
       },
       { flush: 'post' },
     )
+
+    function cleanup(): void {
+      settled = true
+      clearTimeout(timeout)
+      stopWatch()
+    }
   })
 }
 

@@ -59,7 +59,8 @@ describe('executeAgentAction', () => {
 
   it('runs a valid pivot action and returns a result summary', async () => {
     const runtime = createRuntime()
-    runtime.applyConfig.mockImplementation(() => {
+    runtime.applyConfig.mockImplementation((nextConfig: PivotConfig) => {
+      runtime.pivotConfig.value = nextConfig
       runtime.pivotResult.value = pivotResult
     })
 
@@ -79,6 +80,30 @@ describe('executeAgentAction', () => {
     expect(observation.data).toMatchObject({
       pivotSummary: {
         rowHeaders: ['region'],
+        rowCount: 2,
+        grandTotalValues: [180],
+      },
+    })
+  })
+
+  it('returns the existing result without recomputing when the config is unchanged', async () => {
+    const runtime = createRuntime()
+    runtime.pivotResult.value = pivotResult
+
+    const observation = await executeAgentAction(
+      {
+        id: 'rerun',
+        type: 'runPivot',
+        reason: 'Re-run the same config.',
+        arguments: { config },
+      },
+      runtime,
+    )
+
+    expect(observation.ok).toBe(true)
+    expect(runtime.applyConfig).not.toHaveBeenCalled()
+    expect(observation.data).toMatchObject({
+      pivotSummary: {
         rowCount: 2,
         grandTotalValues: [180],
       },
@@ -132,12 +157,20 @@ describe('executeAgentAction', () => {
 })
 
 function createRuntime(): AgentToolRuntime & { applyConfig: Mock<(nextConfig: PivotConfig) => void> } {
-  return {
+  const runtime = {
     datasetName: ref('Sample'),
     rows: ref(rows),
     fields: ref(fields),
     pivotConfig: ref(config),
-    pivotResult: ref(null),
+    pivotResult: ref<PivotMatrixResult | null>(null),
     applyConfig: vi.fn<(nextConfig: PivotConfig) => void>(),
+    isResultFor: vi.fn<(nextConfig: PivotConfig) => boolean>(() => false),
   }
+
+  runtime.isResultFor.mockImplementation((nextConfig: PivotConfig) => {
+    const currentResult = runtime.pivotResult.value
+    return currentResult !== null && JSON.stringify(nextConfig) === JSON.stringify(runtime.pivotConfig.value)
+  })
+
+  return runtime as AgentToolRuntime & { applyConfig: Mock<(nextConfig: PivotConfig) => void> }
 }

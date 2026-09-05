@@ -12,6 +12,7 @@ export function usePivotWorker() {
   const loading = ref(false)
   const error = ref('')
   const ready = ref(false)
+  const resultComputeKey = shallowRef('')
   let currentDatasetId = ''
   let latestRequestId = ''
   let lastComputeKey = ''
@@ -61,6 +62,7 @@ export function usePivotWorker() {
         }
 
         result.value = message.result
+        resultComputeKey.value = lastComputeKey
         loading.value = false
         error.value = ''
       }
@@ -74,6 +76,7 @@ export function usePivotWorker() {
     latestRequestId = ''
     lastComputeKey = ''
     result.value = null
+    resultComputeKey.value = ''
     ready.value = false
     loading.value = false
     error.value = ''
@@ -85,6 +88,7 @@ export function usePivotWorker() {
     latestRequestId = ''
     lastComputeKey = ''
     result.value = null
+    resultComputeKey.value = ''
     ready.value = false
     loading.value = false
     error.value = ''
@@ -145,10 +149,18 @@ export function usePivotWorker() {
     currentDatasetId = ''
     latestRequestId = ''
     lastComputeKey = ''
+    resultComputeKey.value = ''
   }
 
   function isActiveResponse(datasetId: string | undefined, requestId: string | undefined): boolean {
     return (!datasetId || datasetId === currentDatasetId) && (!requestId || requestId === latestRequestId)
+  }
+
+  function isResultFor(config: PivotConfig): boolean {
+    return (
+      resultComputeKey.value !== '' &&
+      resultComputeKey.value === `${currentDatasetId}\u0000${JSON.stringify(config)}`
+    )
   }
 
   return {
@@ -161,6 +173,7 @@ export function usePivotWorker() {
     parseDataset,
     compute,
     dispose,
+    isResultFor,
   }
 }
 

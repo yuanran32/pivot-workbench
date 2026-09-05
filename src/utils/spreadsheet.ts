@@ -1,15 +1,20 @@
-import type { CellValue, DataRow } from '../types/pivot'
+import type { DataRow, FieldMeta } from '../types/pivot'
 import { normalizeCellValue } from './cells'
 import { normalizeHeaders } from './headers'
 
 export interface ParsedSpreadsheet {
   rows: DataRow[]
   headers: string[]
+  fields?: FieldMeta[]
 }
 
 export async function parseSpreadsheetFile(file: File): Promise<ParsedSpreadsheet> {
-  const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
+  return parseWorkbook(buffer)
+}
+
+export async function parseWorkbook(buffer: ArrayBuffer): Promise<ParsedSpreadsheet> {
+  const XLSX = await import('xlsx')
   const workbook = XLSX.read(buffer, { type: 'array', cellDates: true })
   const firstSheetName = workbook.SheetNames[0]
   if (!firstSheetName) {
@@ -34,14 +39,10 @@ export async function parseSpreadsheetFile(file: File): Promise<ParsedSpreadshee
     .map((record) => {
       const row: DataRow = {}
       headers.forEach((header, index) => {
-        row[header] = normalizeCell(record[index], header)
+        row[header] = normalizeCellValue(record[index], header)
       })
       return row
     })
 
   return { rows, headers }
-}
-
-function normalizeCell(value: unknown, header: string): CellValue {
-  return normalizeCellValue(value, header)
 }

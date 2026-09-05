@@ -79,11 +79,21 @@ export interface PerformanceMetrics {
   renderedRows: number | null
 }
 
+export interface ParsedDataset {
+  rows: DataRow[]
+  headers: string[]
+  fields: FieldMeta[]
+}
+
 export type WorkerMessage =
   | { type: 'init'; datasetId: string; data: DataRow[] }
   | { type: 'compute'; datasetId: string; requestId: string; config: PivotConfig }
+  | { type: 'parse'; datasetId: string; requestId: string; kind: 'csv'; text: string }
+  | { type: 'parse'; datasetId: string; requestId: string; kind: 'xlsx'; buffer: ArrayBuffer }
+  | { type: 'adoptParsed'; datasetId: string }
 
 export type WorkerResponse =
   | { type: 'ready'; datasetId: string; rowCount: number }
   | { type: 'result'; datasetId: string; requestId: string; result: PivotMatrixResult }
+  | { type: 'parseResult'; datasetId: string; requestId: string; parsed: ParsedDataset }
   | { type: 'error'; datasetId?: string; requestId?: string; message: string }

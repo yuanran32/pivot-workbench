@@ -20,7 +20,7 @@ export function usePivotDataset() {
 
   function setParsedDataset(name: string, parsed: ParsedSpreadsheet, options?: { restored?: boolean }): void {
     rawRows.value = parsed.rows
-    fields.value = inferFields(parsed.rows, parsed.headers)
+    fields.value = parsed.fields ?? inferFields(parsed.rows, parsed.headers)
     datasetId.value = crypto.randomUUID()
     datasetName.value = options?.restored ? `${name}（已恢复）` : name
   }

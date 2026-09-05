@@ -70,7 +70,7 @@ export function usePivotWorkspace() {
     updateRenderedRows,
     clearMetrics,
   } = useBenchmarkMetrics()
-  const { result: pivotResult, loading, error: workerError, initDataset, compute, dispose } = usePivotWorker()
+  const { result: pivotResult, loading, error: workerError, initDataset, adoptParsedDataset, parseDataset, compute, dispose } = usePivotWorker()
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   let computeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -140,8 +140,17 @@ export function usePivotWorkspace() {
       return
     }
 
-    const parsed = await parseSpreadsheetFile(file)
-    await applyParsedDataset(file.name, parsed)
+    let parsed: ParsedSpreadsheet
+    let workerDatasetId: string | undefined
+    try {
+      const workerResult = await parseDataset({ kind: 'xlsx', buffer: await file.arrayBuffer() })
+      parsed = workerResult
+      workerDatasetId = workerResult.datasetId
+    } catch {
+      parsed = await parseSpreadsheetFile(file)
+    }
+
+    await applyParsedDataset(file.name, parsed, workerDatasetId)
   }
 
   async function loadSample(): Promise<void> {
@@ -149,16 +158,30 @@ export function usePivotWorkspace() {
   }
 
   async function applyDataset(name: string, csvText: string): Promise<void> {
-    const parsed = parseCsv(csvText)
-    await applyParsedDataset(name, parsed)
+    let parsed: ParsedSpreadsheet
+    let workerDatasetId: string | undefined
+    try {
+      const workerResult = await parseDataset({ kind: 'csv', text: csvText })
+      parsed = workerResult
+      workerDatasetId = workerResult.datasetId
+    } catch {
+      parsed = parseCsv(csvText)
+    }
+
+    await applyParsedDataset(name, parsed, workerDatasetId)
   }
 
-  async function applyParsedDataset(name: string, parsed: ParsedSpreadsheet): Promise<void> {
+  async function applyParsedDataset(name: string, parsed: ParsedSpreadsheet, workerDatasetId?: string): Promise<void> {
     cancelPendingCompute()
     setParsedDataset(name, parsed)
     resetDefault()
     clearMetrics()
-    initDataset(datasetId.value, parsed.rows)
+
+    if (workerDatasetId) {
+      adoptParsedDataset(workerDatasetId)
+    } else {
+      initDataset(datasetId.value, parsed.rows)
+    }
 
     await saveLatestDataset({
       id: datasetId.value,
@@ -176,6 +199,7 @@ export function usePivotWorkspace() {
     setParsedDataset(name, parsed)
     setConfig(createBenchmarkConfig())
     initDataset(datasetId.value, parsed.rows)
+    queueCompute()
     activeResultTab.value = 'performance'
     startMetrics(parsed.rows.length, parsed.headers.length, generationMs, performance.now() - importStartedAt)
   }

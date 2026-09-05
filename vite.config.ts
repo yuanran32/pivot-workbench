@@ -8,6 +8,9 @@ export default defineConfig({
       '/api/agent': 'http://127.0.0.1:8787',
     },
   },
+  worker: {
+    format: 'es',
+  },
   build: {
     chunkSizeWarningLimit: 600,
     rollupOptions: {

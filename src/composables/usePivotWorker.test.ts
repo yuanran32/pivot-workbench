@@ -35,8 +35,8 @@ class MockWorker {
     MockWorker.instances.push(this)
   }
 
-  postMessage(message: unknown): void {
-    this.messages.push(message)
+  postMessage(...args: unknown[]): void {
+    this.messages.push(args[0])
   }
 
   terminate(): void {
@@ -202,5 +202,51 @@ describe('usePivotWorker', () => {
     workerState.dispose()
 
     expect(worker.terminated).toBe(true)
+  })
+
+  it('parses a csv in the worker and adopts the staged dataset', async () => {
+    const workerState = usePivotWorker()
+    const parsePromise = workerState.parseDataset({ kind: 'csv', text: 'region,sales\nEast,100\n' })
+
+    const worker = MockWorker.instances[0]
+    const parseMessage = worker.messages[0] as {
+      type: string
+      datasetId: string
+      requestId: string
+      kind: string
+      text: string
+    }
+    expect(parseMessage.type).toBe('parse')
+    expect(parseMessage.kind).toBe('csv')
+    expect(parseMessage.text).toBe('region,sales\nEast,100\n')
+
+    worker.emit({
+      type: 'parseResult',
+      datasetId: parseMessage.datasetId,
+      requestId: parseMessage.requestId,
+      parsed: { rows: [{ region: 'East', sales: 100 }], headers: ['region', 'sales'], fields: [] },
+    })
+
+    const parsed = await parsePromise
+    expect(parsed.datasetId).toBe(parseMessage.datasetId)
+    expect(parsed.rows).toEqual([{ region: 'East', sales: 100 }])
+
+    workerState.adoptParsedDataset(parsed.datasetId)
+    expect(worker.messages[1]).toEqual({ type: 'adoptParsed', datasetId: parsed.datasetId })
+
+    worker.emit({ type: 'ready', datasetId: parsed.datasetId, rowCount: 1 })
+    expect(workerState.ready.value).toBe(true)
+  })
+
+  it('rejects the pending parse when the worker reports an error', async () => {
+    const workerState = usePivotWorker()
+    const parsePromise = workerState.parseDataset({ kind: 'csv', text: 'broken' })
+
+    const worker = MockWorker.instances[0]
+    const parseMessage = worker.messages[0] as { requestId: string }
+
+    worker.emit({ type: 'error', requestId: parseMessage.requestId, message: '解析失败' })
+
+    await expect(parsePromise).rejects.toThrow('解析失败')
   })
 })

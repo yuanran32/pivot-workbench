@@ -178,6 +178,8 @@
           <AgentPanel
             class="ai-drawer-panel"
             :dataset-name="datasetName"
+            :dataset-id="datasetId"
+            :is-result-for="isResultFor"
             :rows="rawRows"
             :fields="fields"
             :pivot-config="pivotConfig"
@@ -220,6 +222,7 @@ const workspacePaneOptions: Array<{ label: string; value: WorkspacePane }> = [
 const {
   rawRows,
   fields,
+  datasetId,
   datasetName,
   pivotConfig,
   templateName,
@@ -252,6 +255,7 @@ const {
   handleApplyTemplate,
   generateBenchmark,
   applyAgentConfig,
+  isResultFor,
 } = usePivotWorkspace()
 const workspaceSummary = computed(() => {
   if (rawRows.value.length === 0) {

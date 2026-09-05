@@ -1,12 +1,13 @@
 import type { AgentChatRequest, AgentChatResponse } from '../types/agent'
 
-export async function requestAgentChat(request: AgentChatRequest): Promise<AgentChatResponse> {
+export async function requestAgentChat(request: AgentChatRequest, signal?: AbortSignal): Promise<AgentChatResponse> {
   const response = await fetch('/api/agent/chat', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(request),
+    signal,
   })
 
   const body = (await response.json()) as Partial<AgentChatResponse> & { error?: string }

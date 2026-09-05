@@ -1,4 +1,4 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { buildAgentContext } from '../agent/buildAgentContext'
 import { requestAgentChat } from '../agent/agentApi'
 import { executeAgentAction } from '../agent/agentToolExecutor'
@@ -9,11 +9,13 @@ import type { DataRow, FieldMeta, PivotConfig, PivotMatrixResult } from '../type
 const MAX_REPLAN_ATTEMPTS = 1
 
 interface UseAnalysisAgentOptions {
+  datasetId: Ref<string>
   datasetName: Ref<string>
   rows: Ref<DataRow[]>
   fields: Ref<FieldMeta[]>
   pivotConfig: Ref<PivotConfig>
   pivotResult: Ref<PivotMatrixResult | null>
+  isResultFor: (config: PivotConfig) => boolean
   applyConfig: (config: PivotConfig) => void
 }
 
@@ -44,6 +46,30 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     currentRun.value?.status === 'failed' ? (currentRun.value.steps.find((step) => step.status === 'failed') ?? null) : null,
   )
   const canSend = computed(() => options.rows.value.length > 0 && !loading.value)
+  let activeController: AbortController | null = null
+  let runCancelled = false
+  let cancelReason = ''
+
+  function cancelRun(reason = '分析已终止'): void {
+    if (!loading.value) {
+      return
+    }
+
+    runCancelled = true
+    cancelReason = reason
+    activeController?.abort()
+  }
+
+  watch(
+    () => options.datasetId.value,
+    (current, previous) => {
+      if (previous && current !== previous) {
+        cancelRun('数据集已切换，本次分析已终止')
+      }
+    },
+  )
+
+  onBeforeUnmount(() => cancelRun())
 
   async function sendMessage(content: string): Promise<void> {
     const text = content.trim()
@@ -72,6 +98,7 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     error.value = ''
     observations.value = []
     const now = Date.now()
+    const startedDatasetId = options.datasetId.value
     if (appendUser) {
       const userMessage: AgentMessage = {
         id: crypto.randomUUID(),
@@ -92,9 +119,12 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
       updatedAt: now,
     }
     loading.value = true
+    runCancelled = false
+    cancelReason = ''
+    activeController = new AbortController()
 
     try {
-      const planResponse = await requestPlan(text)
+      const planResponse = await requestPlan(text, activeController.signal)
       lastResponse.value = planResponse
       appendAssistantMessage(planResponse.reply)
 
@@ -103,47 +133,58 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
       currentRun.value.status = actions.length > 0 ? 'executing' : 'completed'
       touchRun()
 
-      await executeRunWithRecovery(text)
+      await executeRunWithRecovery(text, startedDatasetId)
       if (!currentRun.value || isFailedRun(currentRun.value)) {
         return
       }
 
-      const finalResponse = await requestAgentChat({
-        messages: messages.value,
-        context: buildContext(),
-        goal: text,
-        phase: 'finalize',
-        observations: observations.value,
-        steps: currentRun.value.steps,
-      })
+      const finalResponse = await requestAgentChat(
+        {
+          messages: messages.value,
+          context: buildContext(),
+          goal: text,
+          phase: 'finalize',
+          observations: observations.value,
+          steps: currentRun.value.steps,
+        },
+        activeController.signal,
+      )
       lastResponse.value = finalResponse
       currentRun.value.report = finalResponse.finalReport ?? finalResponse.report
       currentRun.value.status = 'completed'
       touchRun()
       appendAssistantMessage(finalResponse.reply)
     } catch (caughtError) {
-      error.value = caughtError instanceof Error ? caughtError.message : 'Agent 请求失败。'
+      error.value = runCancelled
+        ? cancelReason
+        : caughtError instanceof Error
+          ? caughtError.message
+          : 'Agent 请求失败。'
       if (currentRun.value) {
         currentRun.value.status = 'failed'
         touchRun()
       }
     } finally {
       loading.value = false
+      activeController = null
     }
   }
 
-  async function requestPlan(goal: string): Promise<AgentChatResponse> {
-    return requestAgentChat({
-      messages: messages.value,
-      context: buildContext(),
-      goal,
-      phase: 'plan',
-      observations: observations.value,
-      steps: currentRun.value?.steps ?? [],
-    })
+  async function requestPlan(goal: string, signal?: AbortSignal): Promise<AgentChatResponse> {
+    return requestAgentChat(
+      {
+        messages: messages.value,
+        context: buildContext(),
+        goal,
+        phase: 'plan',
+        observations: observations.value,
+        steps: currentRun.value?.steps ?? [],
+      },
+      signal,
+    )
   }
 
-  async function executeRunWithRecovery(goal: string): Promise<void> {
+  async function executeRunWithRecovery(goal: string, startedDatasetId: string): Promise<void> {
     if (!currentRun.value) {
       return
     }
@@ -152,8 +193,18 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     let stepIndex = 0
 
     while (currentRun.value && stepIndex < currentRun.value.steps.length) {
+      if (runCancelled || options.datasetId.value !== startedDatasetId) {
+        failRun(cancelReason || '数据集已切换，本次分析已终止')
+        return
+      }
+
       const step = currentRun.value.steps[stepIndex]
-      await executeStep(step)
+      await executeStep(step, activeController?.signal)
+
+      if (runCancelled || options.datasetId.value !== startedDatasetId) {
+        failRun(cancelReason || '数据集已切换，本次分析已终止')
+        return
+      }
 
       if (step.status !== 'failed') {
         stepIndex += 1
@@ -190,7 +241,7 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     }
   }
 
-  async function executeStep(step: AgentStep): Promise<void> {
+  async function executeStep(step: AgentStep, signal?: AbortSignal): Promise<void> {
     if (!step.action || !currentRun.value) {
       return
     }
@@ -199,12 +250,20 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     step.startedAt = Date.now()
     touchRun()
 
-    const observation = await executeAgentAction(step.action, options)
+    const observation = await executeAgentAction(step.action, options, signal)
     observations.value = [...observations.value, observation]
     step.observation = observation
     step.status = observation.ok ? 'success' : 'failed'
     step.finishedAt = Date.now()
     touchRun()
+  }
+
+  function failRun(reason: string): void {
+    error.value = reason
+    if (currentRun.value) {
+      currentRun.value.status = 'failed'
+      touchRun()
+    }
   }
 
   function applySuggestedConfig(): { ok: boolean; message: string } {
@@ -280,6 +339,7 @@ export function useAnalysisAgent(options: UseAnalysisAgentOptions) {
     retryLastRun,
     applySuggestedConfig,
     clearConversation,
+    cancelRun,
   }
 }
 

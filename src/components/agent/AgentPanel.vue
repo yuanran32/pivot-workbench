@@ -6,6 +6,15 @@
         <p>{{ rows.length > 0 ? `${rows.length} 行 / ${fields.length} 字段` : '请先导入数据' }}</p>
       </div>
       <ElButton
+        v-if="loading"
+        size="small"
+        type="danger"
+        plain
+        @click="cancelRun()"
+      >
+        终止
+      </ElButton>
+      <ElButton
         size="small"
         @click="clearConversation"
       >
@@ -178,11 +187,13 @@ import type { AgentStep } from '../../types/agent'
 import type { DataRow, FieldMeta, PivotConfig, PivotMatrixResult } from '../../types/pivot'
 
 const props = defineProps<{
+  datasetId: string
   datasetName: string
   rows: DataRow[]
   fields: FieldMeta[]
   pivotConfig: PivotConfig
   pivotResult: PivotMatrixResult | null
+  isResultFor: (config: PivotConfig) => boolean
 }>()
 
 const emit = defineEmits<{
@@ -206,12 +217,15 @@ const {
   retryLastRun,
   applySuggestedConfig,
   clearConversation,
+  cancelRun,
 } = useAnalysisAgent({
+  datasetId: toRef(props, 'datasetId'),
   datasetName: toRef(props, 'datasetName'),
   rows: toRef(props, 'rows'),
   fields: toRef(props, 'fields'),
   pivotConfig: toRef(props, 'pivotConfig'),
   pivotResult: toRef(props, 'pivotResult'),
+  isResultFor: (config) => props.isResultFor(config),
   applyConfig: (config) => emit('applyConfig', config),
 })
 

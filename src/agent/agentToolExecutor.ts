@@ -17,10 +17,17 @@ export interface AgentToolRuntime {
   applyConfig: (config: PivotConfig) => void
 }
 
+const CANCELLED_MESSAGE = '分析已终止'
+
 export async function executeAgentAction(
   action: AgentAction,
   runtime: AgentToolRuntime,
+  signal?: AbortSignal,
 ): Promise<AgentObservation> {
+  if (signal?.aborted) {
+    return failedObservation(action, CANCELLED_MESSAGE)
+  }
+
   try {
     switch (action.type) {
       case 'inspectDataset':
@@ -28,7 +35,7 @@ export async function executeAgentAction(
       case 'suggestPivotConfig':
         return suggestPivotConfig(action, runtime)
       case 'runPivot':
-        return runPivot(action, runtime)
+        return await runPivot(action, runtime, signal)
       case 'readPivotResult':
         return readPivotResult(action, runtime)
       case 'generateReport':
@@ -41,6 +48,10 @@ export async function executeAgentAction(
         return failedObservation(action, `Unsupported action type: ${String(action.type)}`)
     }
   } catch (error) {
+    if (signal?.aborted) {
+      return failedObservation(action, CANCELLED_MESSAGE)
+    }
+
     return failedObservation(action, error instanceof Error ? error.message : String(error))
   }
 }
@@ -88,7 +99,11 @@ function suggestPivotConfig(action: AgentAction, runtime: AgentToolRuntime): Age
   }
 }
 
-async function runPivot(action: AgentAction, runtime: AgentToolRuntime): Promise<AgentObservation> {
+async function runPivot(
+  action: AgentAction,
+  runtime: AgentToolRuntime,
+  signal?: AbortSignal,
+): Promise<AgentObservation> {
   const config = getConfigArgument(action)
   if (!config) {
     return failedObservation(action, 'Missing config argument.')
@@ -114,7 +129,7 @@ async function runPivot(action: AgentAction, runtime: AgentToolRuntime): Promise
   }
 
   runtime.applyConfig(validation.config)
-  const result = await waitForPivotResult(runtime, validation.config)
+  const result = await waitForPivotResult(runtime, validation.config, signal)
   const summary = summarizePivotResult(result)
 
   return {
@@ -166,7 +181,12 @@ function getMaxRowsArgument(action: AgentAction): number | undefined {
 function waitForPivotResult(
   runtime: AgentToolRuntime,
   config: PivotConfig,
+  signal?: AbortSignal,
 ): Promise<PivotMatrixResult> {
+  if (signal?.aborted) {
+    return Promise.reject(new Error(CANCELLED_MESSAGE))
+  }
+
   const existing = runtime.pivotResult.value
   if (existing && runtime.isResultFor(config)) {
     return Promise.resolve(existing)
@@ -194,12 +214,23 @@ function waitForPivotResult(
       },
       { flush: 'post' },
     )
+    const onAbort = () => {
+      if (settled) {
+        return
+      }
+
+      cleanup()
+      reject(new Error(CANCELLED_MESSAGE))
+    }
 
     function cleanup(): void {
       settled = true
       clearTimeout(timeout)
       stopWatch()
+      signal?.removeEventListener('abort', onAbort)
     }
+
+    signal?.addEventListener('abort', onAbort, { once: true })
   })
 }
 

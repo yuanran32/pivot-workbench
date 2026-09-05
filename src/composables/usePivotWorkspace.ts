@@ -70,7 +70,7 @@ export function usePivotWorkspace() {
     updateRenderedRows,
     clearMetrics,
   } = useBenchmarkMetrics()
-  const { result: pivotResult, loading, error: workerError, initDataset, adoptParsedDataset, parseDataset, compute, dispose } = usePivotWorker()
+  const { result: pivotResult, loading, error: workerError, initDataset, adoptParsedDataset, parseDataset, compute, dispose, isResultFor } = usePivotWorker()
   let saveTimer: ReturnType<typeof setTimeout> | undefined
   let computeTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -322,6 +322,7 @@ export function usePivotWorkspace() {
     activeResultTab,
     rawRows,
     fields,
+    datasetId,
     datasetName,
     datasetSummary,
     pivotConfig,
@@ -360,5 +361,6 @@ export function usePivotWorkspace() {
     handleClearCache,
     generateBenchmark,
     applyAgentConfig,
+    isResultFor,
   }
 }
